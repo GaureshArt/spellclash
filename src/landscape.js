@@ -1,5 +1,5 @@
 import {box,part,renderer} from './voxel.js'
-import {cities,coast,mapSize} from '../shared/map.js'
+import {cities,coast,mapSize,roads,region,riverX} from '../shared/map.js'
 
 function sprite(w,h,build,angle=-.32) {
   const canvas=document.createElement('canvas')
@@ -77,12 +77,81 @@ function gate(fort) {
   },-.09)
 }
 
+function tower(color,h) {
+  return sprite(118,177,b=>{
+    b(0,0,0,65,14,58,0x151736)
+    b(0,12,0,65,3,58,color)
+    b(0,15,0,49,h,42,0x302760)
+    for(let i=0;i<h-6;i+=9) {
+      b(0,i+19,22,41,4,2,i%3===0 && i%2===0?color:0x7c79eb)
+      b(25,i+19,0,2,4,35,0x1e96bc)
+    }
+    b(0,h+14,0,53,6,46,0x5a65b4)
+    b(0,h+20,0,53,2,46,color)
+    b(-4,h+22,0,32,7,27,0x272553)
+    b(-8,h+29,0,2,15,2,0x8377df)
+    b(-8,h+44,0,4,3,4,0xff4975)
+    b(-17,12,23,3,h,2,0x1a2862)
+    b(17,12,23,3,h,2,0x1a2862)
+    b(0,1,30,18,10,3,0x484aba)
+  })
+}
+
+function shrine(gem) {
+  return sprite(172,155,b=>{
+    for(let i=0;i<4;i++)b(0,i*4,0,114-8*i,4,49-i*6,i%2?0x4c467b:0x8278ad)
+    for(const s of [-1,1]){
+      b(37*s,15,0,16,63,18,0x534476)
+      b(37*s,20,10,3,52,3,gem)
+      b(37*s,78,0,24,6,25,0x8673a2)
+      b(37*s,84,0,18,5,21,0xd19257)
+      b(37*s,89,0,12,5,15,0xffda64)
+      b(37*s,94,0,5,12,6,gem)
+    }
+    for(let i=-4;i<=4;i++){
+      const width=36-7*Math.abs(i)
+      b(0,50+i*5,0,width,5,width,gem)
+      b(-3,50+i*5,width/2,3,5,2,0xfff8e4)
+    }
+  })
+}
+function mill() {
+  return sprite(148,154,b=>{
+    for(let i=0;i<5;i++)b(0,i*15,0,59-i*5,15,57-i*5,0xfbc676)
+    b(0,0,30,17,20,3,0x682c38)
+    for(let i=0;i<7;i++)b(0,75+i*5,0,53-7*i,5,53-7*i,0xd14336)
+    for(const s of [-1,1]){
+      b(25*s,66,33,55,6,3,0x572d37)
+      b(0,66+s*27,33,6,31,3,0x572d37)
+      for(let i=0;i<5;i++){
+        b(s*(20+i*7),66+s*5,35,6,14,3,0xfff1c1)
+        b(s*-5,66+s*(20+i*7),35,14,6,3,0xfff1c1)
+      }
+    }
+    b(0,62,37,13,13,9,0xf39628)
+  })
+}
+const terrain=[
+  ['#66bd68','#75cb69','#8cd85c','#94d759'],
+  ['#65aa42','#71b946','#7bc047','#87c548'],
+  ['#222858','#2e3369','#353979','#3b4383'],
+  ['#aec9eb','#c4e1f8','#d8edff','#e8f8ff'],
+  ['#bca341','#d3b142','#e2c65a','#eed565'],
+  ['#154e4a','#206448','#2b784a','#328e4c'],
+  ['#322550','#43295e','#4e3075','#573584'],
+  ['#763547','#8b3f42','#a9493e','#ba5133']
+]
+const paths=['#ffd880','#ffce76','#6768b2','#86b5e7','#f9da85','#9ba551','#8a5c99','#d48342']
+
 export function buildMap() {
-  const ground=document.createElement('canvas'),pad=540
-  ground.width=mapSize.x+pad*2
-  ground.height=mapSize.y+pad*2
+  const ground=document.createElement('canvas'),pad=512
+  // Paint the base at half resolution. Scenery is placed at full resolution
+  // and culled to the camera so mobile devices need no world-sized framebuffer.
+  ground.width=mapSize.x/2+pad*2
+  ground.height=mapSize.y/2+pad*2
   const ctx=ground.getContext('2d')
   ctx.translate(pad,pad)
+  ctx.scale(.5,.5)
   let seed=8425
   const rand=()=> (seed=seed*16807%2147483647)/2147483647
   const pick=list=>list[Math.floor(rand()*list.length)]
@@ -90,67 +159,223 @@ export function buildMap() {
   const add=(sprite,x,y)=>objects.push({sprite,x,y})
   const trees=[tree(0),tree(1),tree(2)]
   const homes=[cottage(0xe14c33),cottage(0x3072b6),cottage(0x844499)]
-  const ridge=sprite(128,120,b=>{
+  const blocks=[tower(0x52fff9,84),tower(0xf658d8,110),tower(0x8f74ff,58)]
+  const ridge=[0x82b644,0xe5feff,0xf4832e].map((color,n)=>sprite(128,120,b=>{
     for(let i=0;i<7;i++){
-      b(0,i*11,0,92-11*i,12,68-i*8,i>4?0x459850:0x53586c)
-      b(0,i*11+9,0,94-11*i,4,70-i*8,0x7eb544)
+      b(0,i*11,0,92-11*i,12,68-i*8,i>4?color:n===2?0x673843:0x53586c)
+      b(0,i*11+9,0,94-11*i,4,70-i*8,color)
     }
-  })
+  }))
+  const crystal=[0x38e8fb,0xcc69ff,0xf75936].map(color=>sprite(52,71,b=>{
+    for(const s of [-1,0,1]){
+      const h=s===0?34:16
+      b(s*9,0,0,8,h,8,color)
+      b(s*9,h,0,5,6,5,color)
+      b(s*9,h+6,0,3,5,3,0xfdeaff)
+    }
+  }))
   const lamp=sprite(36,54,b=>{
     b(0,0,0,4,24,4,0x64343b)
     b(0,20,0,8,10,8,0xffdd6c)
     b(0,29,0,11,3,10,0xb64134)
     b(0,32,0,6,4,6,0xfb7440)
   })
-  const roadY=x=>380+(x-380)*.444 + Math.sin((x-380)/129)*48
-  const grasses=[0x72b345,0x72b345,0x79bb45,0x84c34e,0x75b74c]
-  ctx.fillStyle='#6db848'
-  ctx.fillRect(-pad,-pad,ground.width,ground.height)
-  for(let y=-pad;y<mapSize.y+pad;y+=8) {
+  const wheat=sprite(88,56,b=>{
+    for(let i=0;i<13;i++){
+      const x=i*6-36
+      for(const z of [-8,0,8]) {
+        b(x,0,z,3,10,3,0x996c32)
+        b(x,6,z,4,8+rand()*8,4,pick([0xffcb31,0xf7a11d,0xffea77]))
+      }
+    }
+  })
+  for(let y=-1024;y<mapSize.y+1024;y+=10) {
     const sea=Math.round(coast(y)/6)*6
-    for(let x=sea;x<mapSize.x+pad;x+=8) {
-      const trail=Math.abs(roadY(x)-y)
-      const plaza=cities.some(c=>Math.abs(x-c.x)<131 && Math.abs(y-c.y)<83)
-      const lane=cities.some(c=>Math.abs(x-c.x)<15 && Math.abs(y-c.y)<260)
-      const sand=x-sea<50 || (trail<18+rand()*7 && x<2135) || lane || plaza
+    for(let x=sea;x<mapSize.x+1024;x+=10) {
+      const area=region(x,y)
       const hue=Math.cos(y/32)+Math.sin(x/26)+Math.sin((x-y)/67)
-      ctx.fillStyle=sand?pick(['#e9bb65','#f4ce75','#f2c770','#f2c770']):'#'+grasses[Math.min(4,Math.max(0,Math.round(2+hue*.65+rand()-.5)))].toString(16)
-      ctx.fillRect(x,y,8,8)
-      if(rand()<.31) {
-        ctx.fillStyle=sand?pick(['#ffe596','#d99f54']):pick(['#a8d751','#569c39','#599c4a'])
-        ctx.fillRect(x+1,y+2,2,3)
-        ctx.fillRect(x+4,y+1,2,2)
-        if(!sand && rand()<.13) {
+      ctx.fillStyle=x-sea<50?'#f9db7c':terrain[area][Math.min(3,Math.max(0,Math.round(1.5+hue*.7+rand()-.5)))]
+      ctx.fillRect(x,y,10,10)
+      if(area===2) {
+        ctx.fillStyle='#545596'
+        if(x%60<10)ctx.fillRect(x,y,2,10)
+        if(y%60===0)ctx.fillRect(x,y,10,2)
+      } else if(rand()<.3) {
+        ctx.fillStyle=terrain[area][rand()<.5?3:0]
+        ctx.fillRect(x+2,y+2,2,4)
+        ctx.fillRect(x+6,y,2,4)
+        if(rand()<.13) {
           ctx.fillStyle=pick(['#fff7ae','#ff9a61','#ffdb59','#fff'])
-          ctx.fillRect(x,y,4,3)
+          ctx.fillRect(x,y,4,4)
         }
       }
     }
-    for(const [dx,col] of [[0,'#ffffb2'],[-5,'#70efe4'],[-13,'#2ec5dc'],[-25,'#1badd9'],[-47,'#1489ce']]){
+    for(const [dx,col] of [[0,'#ffffb2'],[-6,'#70efe4'],[-14,'#2ec5dc'],[-26,'#1badd9'],[-48,'#1489ce']]){
       ctx.fillStyle=col
-      ctx.fillRect(-pad,y,sea+dx+pad,8)
+      ctx.fillRect(-1024,y,sea+dx+1024,10)
     }
     for(let i=0;i<8;i++){
       ctx.fillStyle=pick(['#5eeaff','#36acdc'])
       ctx.fillRect(Math.round(sea-15-rand()*370),y+2,Math.floor(rand()*14)+4,2)
     }
   }
-  for(let i=0;i<2700;i++){
-    const x=rand()*2800, y=rand()*2040-240
-    if(x<coast(y)+40 || Math.abs(y-roadY(x))<65 || cities.some(c=>Math.abs(c.x-x)<215 && Math.abs(c.y-y)<194))continue
-    add(x>820 && x<1540 && rand()<.23?ridge:pick([trees[0],trees[0],trees[1],trees[1],trees[2]]),x,y)
+  const creatures=critters()
+  const bush=sprite(43,38,b=>{
+    b(0,1,0,30,9,16,0x186944)
+    for(const x of [-9,0,9]){
+      b(x,6,0,11,x?7:11,14,0x52af36)
+      b(x,x?12:16,0,9,3,10,0x9ace32)
+      b(x,10,8,3,3,3,0xf3425f)
+    }
+  })
+  const stone=sprite(44,42,b=>{
+    b(-4,0,0,19,12,16,0x7d7897)
+    b(-4,11,0,14,4,11,0xabb2c3)
+    b(8,0,4,10,7,9,0x656884)
+  })
+  for(let y=-1024;y<mapSize.y+1024;y+=4) {
+    const x=Math.round(riverX(y)/4)*4
+    for(const [r,c] of [[46,'#ffda7a'],[38,'#93f9ee'],[32,'#3ce0ed'],[26,'#2da8e5']]) {
+      ctx.fillStyle=c
+      ctx.fillRect(x-r,y,2*r,4)
+    }
+    ctx.fillStyle='#65e8ff'
+    ctx.fillRect(x-22+Math.floor(rand()*16)*2,y,10,2)
   }
+  for(const road of roads) {
+    for(let i=1;i<road.length;i++){
+      const a=road[i-1],b=road[i]
+      for(let n=0;n<20;n++){
+        const x=Math.round((a.x+(b.x-a.x)*n/20)/4)*4,y=Math.round((a.y+(b.y-a.y)*n/20)/4)*4
+        ctx.fillStyle=Math.abs(x-riverX(y))<58?'#984e38':paths[region(x,y)]
+        ctx.fillRect(x-22,y-22,44,44)
+        ctx.fillStyle='#ffffff55'
+        ctx.fillRect(x-15,y+10,6,4)
+      }
+    }
+  }
+  const routes=roads.flat()
+  for(let n=0;n<3200;n++) {
+    const x=rand()*mapSize.x,y=rand()*mapSize.y
+    if(Math.abs(x-riverX(y))<53||x<coast(y)||cities.some(c=>(c.x-x)**2+(c.y-y)**2<52000)) continue
+    add(n%2?bush:stone,x,y)
+  }
+  for(let i=0;i<10000;i++) {
+    const x=rand()*5700,y=rand()*4100-450
+    if(Math.abs(x-riverX(y))<65 || x<coast(y)+38 || cities.some(c=>Math.abs(c.x-x)<215 && Math.abs(c.y-y)<194))continue
+    const n=region(x,y)
+    if(n===2||n===4)continue
+    if(routes.some(p=>Math.abs(p.x-x)<62&&Math.abs(p.y-y)<70))continue
+    const asset=[pick(trees),rand()<.28?ridge[0]:pick(trees),null,pick([ridge[1],crystal[0]]),null,pick([trees[1],trees[0]]),pick([crystal[1],trees[1]]),pick([ridge[2],crystal[2]])][n]
+    add(asset,x,y)
+  }
+  for(const [i,stride] of [[2,96],[4,80]]) {
+    for(let x=0;x<mapSize.x+380;x+=stride)for(let y=-300;y<mapSize.y+270;y+=stride){
+      if(Math.abs(x-riverX(y))<65||region(x,y)!==i||x<coast(y)+50||cities.some(c=>Math.abs(c.x-x)<215 && Math.abs(c.y-y)<194))continue
+      if(routes.some(p=>Math.abs(p.x-x)<74&&Math.abs(p.y-y)<74))continue
+      if(i===2) {
+        if(x%384 && y%384)add(pick(blocks),x,y)
+      } else if(x%400&&y%400) {
+        for(let dy=0;dy<60;dy+=22)add(wheat,x,y+dy)
+      } else if(rand()<.5)add(pick(homes),x,y)
+    }
+  }
+  const landmarks=[gate(false),gate(true),tower(0x4bfefe,104),shrine(0x15f6ff),mill(),tree(0),shrine(0xd251ff),shrine(0xff4b23)]
   cities.forEach(({x,y},i)=>{
-    add(gate(i),x,y-66)
+    ctx.fillStyle=paths[i]
+    ctx.fillRect(x-136,y-82,272,166)
+    for(let n=0;n<240;n++){
+      ctx.fillStyle=pick(['#fff4','#35183422'])
+      ctx.fillRect(x-130+Math.floor(rand()*130)*2,y-80+Math.floor(rand()*80)*2,6,4)
+    }
+    if(i===2){
+      for(const s of [-1,1]){
+        ctx.fillStyle='#6ffffb'
+        ctx.fillRect(x+s*118,y-80,4,160)
+        for(let j=0;j<4;j++)add(blocks[j%3],x+s*(80+j*69),y-85)
+      }
+    }
+    add(creatures.stall,x+117,y+6)
+    add(bush,x-90,y+84)
+    add(stone,x+98,y+102)
+    add(bush,x+110,y+110)
+    add(landmarks[i],x,y-66)
     for(const s of [-1,1]){
-      add(homes[i],x+s*169,y-86)
-      add(homes[i+1],x+s*177,y+156)
-      for(let n=-1;n<=1;n++) add(trees[n+1],x+s*(128+n*30),y+132+rand()*22)
-      add(trees[0],x+s*116,y-72)
+      const edge=[trees[0],trees[1],crystal[0],crystal[0],wheat,trees[0],crystal[1],crystal[2]][i]
+      if(i!==2)add(i===1||i===0?homes[i]:edge,x+s*169,y-86)
+      add(i===2?blocks[1]:i>=5?edge:homes[i%3],x+s*177,y+156)
+      for(let n=-1;n<=1;n++) add(edge,x+s*(128+n*30),y+132+rand()*22)
+      add(edge,x+s*119,y-61)
       add(lamp,x+s*55,y-55)
       add(lamp,x+s*55,y+73)
       add(lamp,x+s*128,y-13)
     }
   })
-  return {ground,pad,objects:objects.sort((a,b)=>a.y-b.y)}
+  return {ground,pad,...creatures,objects:objects.sort((a,b)=>a.y-b.y)}
+}
+
+function horse(step) {
+  return sprite(76,65,b=>{
+    for(const s of [-1,1])for(const z of [-4,4]) {
+      const x=s*11+step*s*Math.sign(z)*3
+      b(s*11,6,z,5,9,4,0x8b4029)
+      b(x,0,z,4,8,4,0xaf5930)
+      b(x,0,z,5,3,5,0x301d2c)
+    }
+    b(0,12,0,32,12,13,0xb7582d)
+    b(0,18,0,16,7,15,0x5d2930)
+    b(0,15,8,10,4,1,0xffab39)
+    b(-18,9,0,6,14,5,0x5e2c2a)
+    b(-20,6,0,5,9,4,0x421e22)
+    b(14,19,0,10,13,10,0xce713c)
+    b(18,29,0,14,10,10,0xbc623d)
+    b(24,26,0,7,8,9,0xe29e6b)
+    b(12,26,0,6,14,11,0x4f2628)
+    b(15,37,3,3,6,3,0xb05c30)
+    b(21,32,5,3,4,1,0x24162c)
+    b(24,27,0,2,7,11,0x702838)
+  },.12)
+}
+function critters() {
+  const rabbit=sprite(36,48,b=>{
+    b(0,1,0,13,9,10,0xead9ca)
+    b(6,6,0,9,9,9,0xfff0de)
+    b(8,10,5,2,2,2,0x111328)
+    for(const z of [-3,3]) b(4,14,z,3,8,3,0xffcdca)
+    b(-7,6,0,5,5,5,0xffffff)
+  },.1)
+  const fox=sprite(46,42,b=>{
+    for(const x of [-5,5])b(x,0,0,4,6,7,0x462433)
+    b(0,4,0,16,9,9,0xf5802d)
+    b(-11,7,0,9,6,6,0xf26723)
+    b(-16,9,0,4,5,5,0xffe2c4)
+    b(7,9,0,12,10,11,0xf6752a)
+    b(10,11,6,2,3,1,0x21132c)
+    b(13,8,0,6,5,9,0xffefca)
+    b(16,11,0,2,2,5,0x21132c)
+    for(const z of [-3,3]) b(4,18,z,4,5,3,0x873323)
+  },.14)
+  const merchant=sprite(48,58,b=>{
+    for(const x of [-4,4])b(x,0,0,5,6,6,0x442331)
+    b(0,5,0,16,12,11,0x22755a)
+    b(0,6,0,17,2,12,0xf6b341)
+    b(0,17,0,15,13,13,0xe69762)
+    for(const x of [-3,3])b(x,21,7,2,3,1,0x392339)
+    b(0,15,7,11,4,3,0xfff3d0)
+    b(0,26,0,18,5,16,0xffc444)
+    b(0,30,0,14,4,12,0xc45923)
+    b(0,27,9,4,4,2,0x2cf3cb)
+  })
+  const stall=sprite(84,84,b=>{
+    b(0,0,0,48,14,21,0xa64e33)
+    b(0,11,0,52,4,23,0xe79748)
+    for(const x of [-21,21])b(x,10,-6,4,28,5,0x653233)
+    for(let i=-4;i<=4;i++){
+      const c=i%2?0xff4158:0xffecaf
+      b(6*i,32,0,6,9,28,c)
+      b(6*i,26,13,6,11,5,c)
+    }
+    for(let i=-2;i<=2;i++)b(i*7,15,4,6,6,6,i%2?0xae52ff:0x52eee8)
+  })
+  return {rabbit,fox,merchant,stall,horses:[horse(0),horse(1),horse(-1)]}
 }

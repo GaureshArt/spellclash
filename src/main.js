@@ -47,14 +47,14 @@ function home() {
     '<input id="name" autocomplete="nickname" maxlength="14" placeholder="Enter name" value="'+esc(name)+'">'+
     '<button class="roll" title="Random name" aria-label="Random name" data-action="roll">'+icon('dice')+'</button></div>'
   const menu = joining ?
-    field+'<label for="code">Party code</label><div class="field"><input id="code" autocomplete="off" autocapitalize="characters" maxlength="6" placeholder="6-letter code" value="'+esc(code)+'"></div>'+
+    field+'<label for="code">Party code</label><div class="field"><input id="code" autocomplete="off" autocapitalize="characters" maxlength="6" placeholder="6-character code" value="'+esc(code)+'"></div>'+
     button('enter','Join Party','join')+button('back','Back','back','plain') :
     field+button('public','Enter World','swords')+'<div class="party-buttons">'+button('create','Create Party','','violet')+button('join','Join Party','join','violet')+'</div>'+button('practice','Practice vs Bot','bot','plain')
   return brand+panel(menu,'menu')
 }
 function hud() {
   return '<div class="hud">'+game.players.map(({name,hp},i)=>{
-    const showHit=game.phase==='result' && game.attacker===1-i
+    const showHit=!game.healed && game.phase==='result' && game.attacker===1-i
     return '<div class="player">'+avatar(i)+'<div><div>'+esc(name)+(game.me===i?' <small>YOU</small>':'')+'</div><div class="hearts">'+
       Array.from({length:5},(_,n)=>'<span class="'+(showHit && n===hp?'damage':n>=hp?'lost':'')+'">'+icon('heart')+'</span>').join('')+'</div></div></div>'
   }).join('')+'</div>'
@@ -65,21 +65,22 @@ function fight() {
   const reveal=phase==='result', chosen=players[me].pick, locked=chosen!==null
   const feedback=attacker===null ? (players.every(p=>p.pick!==null)?'Both missed!':'Time’s up!') : attacker===me?'You cast a spell!':'Opponent strikes!'
   const answers=q.options.map((answer,i)=>{
+    if(answer===null)return '<button class="answer hidden-pick" data-pick="'+i+'" disabled>Hidden by mist</button>'
     const state=reveal && i===q.correct?'right':chosen===i?'wrong':''
     return '<button data-pick="'+i+'" class="answer '+state+'" '+(locked||reveal?'disabled':'')+'><kbd>'+ (state ? icon(state==='right'?'check':'close'):i+1)+'</kbd>'+esc(answer)+'</button>'
   }).join('')
   return hud()+panel('<div class="bar"><span>Round '+round+'</span><b>'+esc(q.category)+'</b><span id="seconds"></span></div><div class="timer"><div></div></div>'+
     '<h2>'+esc(q.prompt)+'</h2><div class="answers">'+answers+'</div><div class="feedback" aria-live="polite">'+
-    (reveal ? feedback:locked ? 'Miss! Waiting for opponent…':'Choose an answer')+'</div>', 'quiz')
+    (reveal ? (game.healed?'Life potion restored 1 HP!':feedback):locked ? 'Miss! Waiting for opponent…':'Choose an answer')+'</div>', 'quiz')
 }
 function finish() {
   const {players,me,winner}=game
   const won=winner===me
   return panel('<div class="big">'+icon(won?'star':'swords')+'</div><h1>'+(won?'Victory!':'Defeat!')+'</h1>'+
     '<p>'+esc(players[winner].name)+' won in '+game.round+' rounds</p><div class="score">'+
-    avatar()+(5-players[1].hp)+' <span>–</span> '+(5-players[0].hp)+avatar(true)+'</div>'+
+    avatar()+players[0].hp+' HP <span>–</span> '+players[1].hp+' HP'+avatar(true)+'</div>'+
     (players[me].ready?'<div class="waiting">Waiting for opponent…</div>':button('ready',players[1].bot?'Play Again':'Rematch','swords'))+
-    (players[1].bot?button('exit','Main Menu','back','plain'):button('return','Return to World','back','plain')),'finish')
+    (game.code==='practice'?button('exit','Main Menu','back','plain'):button('return','Return to World','back','plain')),'finish')
 }
 
 function render(entering=true) {
@@ -190,7 +191,7 @@ function answer(option) {
 }
 function dialog(leaving) {
   modal.innerHTML=panel(leaving ?
-    '<h2>Leave '+(realm.active?'world':'duel')+'?</h2><p>'+(realm.active?'Your current gems and position will reset.':'This will end the duel for both players.')+'</p>'+button(game && !game.players[1].bot?'return':'exit','Leave','back')+button('dismiss','Stay','', 'plain') :
+    '<h2>Leave '+(realm.active?'world':'duel')+'?</h2><p>'+(realm.active?'Your current gems and position will reset.':'This will end the duel for both players.')+'</p>'+button(game && game.code!=='practice'?'return':'exit','Leave','back')+button('dismiss','Stay','', 'plain') :
     '<h2>How to play</h2><p>Enter the public world or share a private party code. Tap to move or use WASD. Get close to a mage to offer a duel.</p><p>You each have <b>5 HP</b>. The first correct answer casts a spell and deals 1 damage.</p><p>Pick once per question in <b>15 seconds</b>. Tap an answer or press 1–4. If both miss, no damage.</p><p>Win 2 gems per duel. Fly free with F or spend gems on plane trips from the map.</p>'+button('dismiss','Got It','check'))
   modal.showModal()
 }
@@ -241,15 +242,15 @@ document.addEventListener('click',e=>{
         socket.emit('enter',{name,mode:action})
       } else {
         modal.dataset.mode=action==='enter'?'join':action
-        modal.innerHTML=panel('<h2>Choose your city</h2><p>Start together to duel right away, or meet up across the map.</p>'+button('pune','Pune','star')+button('mumbai','Mumbai','star','violet')+button('dismiss','Back','back','plain'))
+        modal.innerHTML=panel('<h2>Choose your city</h2><p>Start together to duel right away, or meet up across the map.</p>'+button('highkeep','Highkeep','star')+button('neon','Neon City','star','violet')+button('dismiss','Back','back','plain'))
         modal.showModal()
       }
       break
-    case 'pune':case 'mumbai':
+    case 'highkeep':case 'neon':
       if(!socket.connected || pending || session)return
       pending=true
       modal.close()
-      socket.emit('enter',{name,mode:modal.dataset.mode,code,city:action==='pune'?1:0})
+      socket.emit('enter',{name,mode:modal.dataset.mode,code,city:action==='highkeep'?1:2})
       break
     case 'return': modal.close();socket.emit('return');break
     case 'ready': if(socket.connected) socket.emit('ready');break

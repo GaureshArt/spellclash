@@ -77,3 +77,46 @@ test('disconnect pauses the timer, timeout and double miss do no damage', t => {
   assert.equal(duel.phase, 'result')
   assert.deepEqual(duel.players.map(p => p.hp), [5, 5])
 })
+
+test('mist blocks hidden options server-side and clears after three seconds', t=>{
+  const d=match(t)
+  d.players[0].inventory.fog=true
+  d.answer(0,d.id,d.question.correct)
+  t.mock.timers.tick(2700)
+  assert.equal(d.round,2)
+  assert.deepEqual(d.view(1).question.options.filter(x=>x===null),[null,null])
+  assert.ok(d.view(0).question.options.every(Boolean))
+  d.answer(1,d.id,0)
+  assert.equal(d.players[1].pick,null)
+  t.mock.timers.tick(3000)
+  assert.deepEqual(d.view(0).question,d.view(1).question)
+  assert.equal(d.players[0].inventory.fog,false)
+})
+
+test('curse replaces only the opposing prompt and grades the matching answer',t=>{
+  const d=match(t)
+  d.players[0].inventory.curse=true
+  for(let i=0;i<2;i++) {
+    d.answer(0,d.id,d.question.correct)
+    t.mock.timers.tick(2700)
+  }
+  assert.equal(d.view(1).question.category,'Riddle curse')
+  assert.notEqual(d.view(0).question.prompt,d.view(1).question.prompt)
+  const [a,b,c]=d.view(1).question.prompt.match(/\d+/g).map(Number)
+  d.answer(1,d.id,d.view(1).question.options.indexOf(String(a*b-c)))
+  assert.equal(d.attacker,1)
+  assert.equal(d.players[0].hp,4)
+  assert.equal(d.players[0].inventory.curse,false)
+})
+
+test('a life potion is spent once at one HP and cannot exceed maximum health',t=>{
+  const d=match(t)
+  d.players[1].inventory.heal=true
+  for(const hp of [4,3,2,2,1,0]){
+    d.answer(0,d.id,d.question.correct)
+    assert.equal(d.players[1].hp,hp)
+    t.mock.timers.tick(2700)
+  }
+  assert.equal(d.winner,0)
+  assert.equal(d.players[1].inventory.heal,false)
+})

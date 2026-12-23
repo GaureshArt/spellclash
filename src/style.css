@@ -223,3 +223,36 @@ kbd svg {font-size:1rem}
   .routes p {margin:.4rem 0}
   .routes .btn {min-height:2.4rem;font-size:1.4rem;margin-top:.82rem}
 }
+.routes {width:33rem;max-height:94dvh;overflow:auto}
+#atlas {width:auto;height:auto;max-width:100%;max-height:33vh}
+.flights {display:grid;grid-template-columns:1fr 1fr;gap:.8rem .64rem}
+.flights .route {min-height:2.5rem;margin:0;font-size:1.35rem;padding:.24rem;gap:.36rem}
+.routes p {font-size:1rem}
+@media(max-height:500px) {
+  .quiz {font-size:10px;padding:1.1rem 1.35rem;bottom:1rem}
+  .quiz h2 {font-size:1.6rem;min-height:2.2rem;margin:.4rem 0}
+  .quiz .answer {min-height:2.4rem;font-size:1.36rem}
+  .answers {grid-template-columns:1fr 1fr}
+  header {width:32vw}
+  .menu {padding:1.4rem 1.75rem 1rem}
+  .menu .btn {margin-top:.85rem}
+}
+@media(max-width:400px) {
+  .places>*,.travel>* {font-size:1.12rem;padding:.36rem}
+  .travel,.places {gap:.4rem}
+  .moves {font-size:1.27rem}
+  .flights .route {font-size:1.24rem}
+}
+.shop {width:31rem;max-height:94dvh;overflow:auto}
+.shop .purse {display:flex;align-items:center;justify-content:center;gap:.5rem;font-size:1.46rem;color:#ffdf65;margin:.6rem 0}
+.shop p {font-size:.95rem;margin-bottom:0}
+.shop .item {display:flex;align-items:center;justify-content:space-between;gap:.7rem;width:100%;margin:.5rem 0;padding:.65rem .9rem;background:#353960;box-shadow:inset 0 0 0 2px #6c70a4;border-radius:5px;font-size:1.56rem;text-align:left}
+.item small {display:block;font:600 .88rem/1.2 'Pixelify Sans';color:#d1d5f4}
+.item b {display:flex;align-items:center;gap:.5rem;flex-shrink:0;font-weight:400}
+.item:hover:not(:disabled) {background:#53459c}
+.item:disabled {opacity:.6}
+.hidden-pick {background:#282844;color:#b9bce4;justify-content:center}
+.score {font-size:2rem}
+@media(max-width:910px){
+  .travel .shop-link {position:fixed;top:1rem;left:5rem;font-size:1.38rem;padding:.4rem .85rem}
+}

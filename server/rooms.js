@@ -1,3 +1,4 @@
+import {purchase} from '../shared/shop.js'
 import { randomInt } from 'node:crypto'
 import { Duel, player } from './duel.js'
 import { cities, advance, reach, distance, fare, gems } from '../shared/map.js'
@@ -6,7 +7,7 @@ const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const code = () => Array.from({length:6}, () => alphabet[randomInt(alphabet.length)]).join('')
 const idle = {x:0,y:0}
 const available = p => p.socket && !p.duel && !p.offer
-const snapshot = ({id,name,x,y,fly,run,red,duel,socket})=>({id,name,x,y,fly,run,red,busy:!!duel,online:!!socket})
+const snapshot = ({id,name,x,y,fly,run,ride,red,duel,socket})=>({id,name,x,y,fly,run,ride,red,busy:!!duel,online:!!socket})
 const notify = (p,msg)=>p.socket?.emit('notice',msg)
 
 export function attachRooms(io, timing, grace = 25000) {
@@ -18,7 +19,7 @@ export function attachRooms(io, timing, grace = 25000) {
   }
 
   function wallet(p) {
-    p.socket?.emit('wallet',{balance:p.balance,collected:[...p.collected]})
+    p.socket?.emit('wallet',{balance:p.balance,gold:p.gold,inventory:p.inventory,collected:[...p.collected]})
   }
 
   function explore(p) {
@@ -55,9 +56,14 @@ export function attachRooms(io, timing, grace = 25000) {
   function begin(a,b) {
     if(a.red && !b.red && !b.bot) [a,b]=[b,a]
     const duel=new Duel(a.realm.code,a,()=>{
+      if(duel.phase==='over' && duel.paid!==duel.id && b.bot && duel.winner===0) {
+        duel.paid=duel.id
+        a.gold+=5
+      }
       if(duel.phase==='over' && duel.paid!==duel.id && !b.bot) {
         duel.paid=duel.id
         duel.players[duel.winner].balance+=2
+        for(const p of duel.players)p.gold+=5
       }
       duel.players.forEach((p,i)=>p.socket?.emit('state',duel.view(i)))
     },timing)
@@ -112,6 +118,7 @@ export function attachRooms(io, timing, grace = 25000) {
           if(!p.collected.has(i) && distance(p,g)<17) {
             p.collected.add(i)
             p.balance++
+            p.gold+=2
             wallet(p)
           }
         })
@@ -157,10 +164,10 @@ export function attachRooms(io, timing, grace = 25000) {
         if(realm.players.length>=40) return error('World full. Create a party instead.')
         realms.set(key,realm)
       }
-      const city=cities[data.city===1?1:0]
+      const city=cities[Number.isInteger(data.city)?data.city:0] || cities[0]
       const peers=realm.players.filter(q=>distance(q,city)<100).length
       const member={
-        ...player(name),realm,id:crypto.randomUUID(),balance:5,collected:new Set(),
+        ...player(name),realm,id:crypto.randomUUID(),balance:5,gold:30,inventory:{},ride:false,collected:new Set(),
         red:realm.players.length===1?!realm.players[0].red:!!(realm.players.length%2),
         x:city.x+(peers%5-1)*30,y:city.y+Math.floor(peers/5)*26,
         move:idle,run:false,fly:false
@@ -173,16 +180,29 @@ export function attachRooms(io, timing, grace = 25000) {
       if(!p || !available(p) || !data || !Number.isFinite(data.x) || !Number.isFinite(data.y)) return
       const changed=p.fly!==!!data.fly || p.run!==!!data.run
       p.fly=!!data.fly
+      if(p.fly)p.ride=false
       p.run=!!data.run
       p.lastInput=Date.now()
-      p.move={x:Math.sign(data.x),y:Math.sign(data.y)}
+      p.move={x:Math.max(-1,Math.min(1,data.x)),y:Math.max(-1,Math.min(1,data.y))}
       if(changed) {
         advance(p,idle,0)
         broadcast(p.realm)
       }
     })
+    socket.on('buy',key=>{
+      if(!p || !available(p))return
+      if(!purchase(p,key))return error('Item unavailable or insufficient funds')
+      wallet(p)
+      socket.emit('bought',key)
+    })
+    socket.on('ride',()=>{
+      if(!p || !available(p) || !p.inventory.horse)return
+      p.ride=!p.ride
+      if(p.ride)p.fly=false
+      broadcast(p.realm)
+    })
     socket.on('travel',index=>{
-      if(!p || !available(p) || ![0,1].includes(index)) return
+      if(!p || !available(p) || !Number.isInteger(index) || !cities[index]) return
       const place=cities[index]
       if(distance(p,place)<reach) return error('Already in '+place.name)
       if(p.balance<fare) return error('Collect more gems or travel for free on foot')
@@ -194,6 +214,9 @@ export function attachRooms(io, timing, grace = 25000) {
       wallet(p)
       socket.emit('arrival',index)
       broadcast(p.realm)
+    })
+    socket.on('spar',()=>{
+      if(p && available(p) && cities.some(c=>distance({x:c.x-107,y:c.y+6},p)<190)) begin(p,player('Rune Bot',true))
     })
     socket.on('challenge',id=>{
       if(p) challenge(p,p.realm.players.find(q=>q.id===id))

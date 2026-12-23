@@ -1,9 +1,9 @@
-import { createDeck } from './questions.js'
+import { createDeck, riddle } from './questions.js'
 
 export const durations = { countdown: 3000, question: 15000, result: 2700 }
 
 export function player(name, bot = false) {
-  return { name, bot, hp: 5, pick: null, ready: bot, token: crypto.randomUUID(), socket: null }
+  return { name, bot, hp: 5, pick: null, inventory: {}, ready: bot, token: crypto.randomUUID(), socket: null }
 }
 
 export class Duel {
@@ -23,16 +23,18 @@ export class Duel {
   view(me) {
     const revealed = this.phase === 'result'
     const active = this.phase === 'question' || revealed
-    const { prompt, category, options, correct } = this.question || {}
+    const { prompt, category, options, correct } = this.questions?.[me] || {}
+    const masked = this.phase==='question' && this.fog[me]
+    const left = this.paused ? this.remaining : Math.max(0, this.deadline - Date.now())
     return {
       code: this.code, me, phase: this.phase, id: this.id, round: this.round,
       paused: this.paused, duration: this.timing[this.phase],
-      left: this.paused ? this.remaining : Math.max(0, this.deadline - Date.now()),
+      left, healed: revealed && this.healed,
       players: this.players.map(({ name, hp, pick, ready, bot, socket }, i) => ({
         name, hp, ready, bot, online: bot || !!socket,
         pick: me === i || revealed ? pick : null
       })),
-      question: active ? { prompt, category, options, correct: revealed ? correct : undefined } : null,
+      question: active ? { prompt, category, options: masked?options.map((x,i)=>i%2===0?null:x):options, correct: revealed ? correct : undefined } : null,
       attacker: revealed ? this.attacker : null,
       winner: this.phase === 'over' ? this.winner : null
     }
@@ -55,6 +57,19 @@ export class Duel {
     if (phase === 'question') {
       this.round++
       this.question = this.draw()
+      this.questions = [this.question,this.question]
+      this.fog = [false,false]
+      this.healed = false
+      this.players.forEach(({inventory},i)=>{
+        if(this.round===2 && inventory.fog) {
+          inventory.fog=false
+          this.fog[1-i]=true
+        }
+        if(this.round===3 && inventory.curse) {
+          inventory.curse=false
+          this.questions[1-i]=riddle()
+        }
+      })
       this.players.forEach(p => { p.pick = null })
       this.botDelay = 3500 + Math.random() * 5500
     }
@@ -65,12 +80,19 @@ export class Duel {
   }
 
   schedule() {
+    this.remainingAtStart = this.remaining
     this.deadline = Date.now() + this.remaining
     if (!this.timing[this.phase]) return
     this.timer = setTimeout(() => {
       if (this.phase === 'question') this.resolve(null)
       else this.enter(this.players.some(p => !p.hp) ? 'over' : 'question')
     }, this.remaining)
+    if(this.phase==='question' && this.fog.some(Boolean)) {
+      this.fogTimer=setTimeout(()=>{
+        this.fog=[false,false]
+        this.publish()
+      },Math.max(0,3000-this.timing.question+this.remaining))
+    }
     if (this.phase === 'question' && this.players[1].bot && this.players[1].pick === null) {
       this.botTimer = setTimeout(() => {
         const offset = Math.random() < 0.75 ? 0 : 1 + Math.floor(Math.random() * 3)
@@ -83,15 +105,24 @@ export class Duel {
     if (this.paused || this.phase !== 'question' || id !== this.id || Date.now() >= this.deadline) return
     const p = this.players[index]
     if (p.pick !== null || !Number.isInteger(option) || option < 0 || option > 3) return
+    if(this.fog[index] && option%2===0)return
     p.pick = option
-    if (option === this.question.correct) this.resolve(index)
+    if (option === this.questions[index].correct) this.resolve(index)
     else if (this.players.every(p => p.pick !== null)) this.resolve(null)
     else this.publish()
   }
 
   resolve(attacker) {
     this.attacker = attacker
-    if (attacker !== null) this.players[1 - attacker].hp--
+    if (attacker !== null) {
+      const target=this.players[1-attacker]
+      target.hp--
+      if(target.hp===1 && target.inventory.heal) {
+        target.inventory.heal=false
+        target.hp++
+        this.healed=true
+      }
+    }
     this.enter('result')
   }
 
@@ -100,7 +131,7 @@ export class Duel {
     if (paused && !this.paused) {
       this.stop()
       this.remaining = Math.max(0, this.deadline - Date.now())
-      this.botDelay -= (this.timing.question - this.remaining)
+      this.botDelay -= this.remainingAtStart - this.remaining
     } else if (!paused && this.paused) this.schedule()
     this.paused = paused
     this.publish()
@@ -109,5 +140,6 @@ export class Duel {
   stop() {
     clearTimeout(this.timer)
     clearTimeout(this.botTimer)
+    clearTimeout(this.fogTimer)
   }
 }

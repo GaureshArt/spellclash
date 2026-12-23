@@ -154,3 +154,10 @@ export function createDeck() {
     return { category, prompt, options, correct: options.indexOf(choices[0]) }
   }
 }
+
+export function riddle() {
+  const a=13+Math.floor(Math.random()*15), b=4+Math.floor(Math.random()*6), c=13+Math.floor(Math.random()*16)
+  const value=a*b-c
+  const choices=shuffle([value,value+b,value-4,value+7])
+  return {category:'Riddle curse',prompt:'What is '+a+' × '+b+' − '+c+'?',options:choices.map(String),correct:choices.indexOf(value)}
+}

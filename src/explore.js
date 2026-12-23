@@ -1,9 +1,10 @@
+import {catalog} from '../shared/shop.js'
 import { buildMap } from './landscape.js'
 import { makeMage } from './mage.js'
 import { renderer,part } from './voxel.js'
 import { icon } from './art.js'
 import { play } from './audio.js'
-import { cities, distance, gems, reach, mapSize, fare } from '../shared/map.js'
+import { cities, distance, gems, reach, mapSize, fare, region } from '../shared/map.js'
 
 const $=s=>document.querySelector(s)
 const keys=new Set()
@@ -29,6 +30,7 @@ export function exploration(socket,ui) {
   const {panel,button,esc,toast,copy}=ui
   const app=$('#app'),modal=$('dialog')
   let area,scene,ctx,map,players=[],id,me,near,offer,drag,goal,scale
+  let gold=0,inventory={},npc
   let run=false,fly=false,last='',sent=0,balance=0,collected=[],raf,old=0
   const others=()=>players.filter(p=>p.id!==id)
   const disabled=()=>!area||modal.open||!socket.connected
@@ -41,8 +43,8 @@ export function exploration(socket,ui) {
       if(x||y) goal=null
       if(goal) {
         const dx=goal.x-me.x,dy=goal.y-me.y
-        x=Math.abs(dx)>6?Math.sign(dx):0
-        y=Math.abs(dy)>6?Math.sign(dy):0
+        const len=Math.hypot(dx,dy)
+        if(len>6){x=dx/len;y=dy/len}
         if(!x&&!y)goal=null
       }
     }
@@ -61,27 +63,52 @@ export function exploration(socket,ui) {
     scene.height=Math.ceil(innerHeight/scale)
     ctx.imageSmoothingEnabled=false
   }
+  function shop() {
+    resetInput()
+    const items=catalog.map(({key,name,price,detail})=>{
+      const coins=key==='gems'
+      const owned=inventory[key]
+      const cost=coins?price+' gold':price+' '+jewel
+      return '<button class="item" data-buy="'+key+'" '+(owned||(coins?gold:balance)<price?'disabled':'')+'><span>'+name+'<small>'+detail+'</small></span><b>'+(owned?'Owned':cost)+'</b></button>'
+    }).join('')
+    modal.innerHTML=panel('<h2>Mage Market</h2><div class="purse">'+gold+' gold &nbsp; '+jewel+' '+balance+' gems</div>'+items+'<p>Spells and potions activate once automatically. Find gems around the world for bonus gold.</p>'+button('dismiss','Close','back','plain'),'shop')
+    if(!modal.open)modal.showModal()
+  }
   function travelMap() {
     resetInput()
     const routes=cities.map((c,i)=>{
       const here=distance(me,c)<reach
-      return '<button class="btn violet route" data-city="'+i+'" '+(here || balance<fare?'disabled':'')+'>'+plane+c.name+'<small>'+(here?'Here':fare+' gems')+'</small></button>'
+      return '<button class="btn violet route" data-city="'+i+'" '+(here || balance<fare?'disabled':'')+'>'+ (here?icon('check'):plane)+c.name+'</button>'
     }).join('')
-    modal.innerHTML=panel('<h2>World Map</h2><canvas id="atlas" width="320" height="200"></canvas><p>Gold is you. White dots are other mages. Walk or fly for free, or take a plane for '+fare+' gems.</p>'+routes+button('dismiss','Close','back','plain'),'routes')
+    modal.innerHTML=panel('<h2>World Map</h2><canvas id="atlas" width="640" height="400"></canvas><p>Gold marks you, white marks other mages. Walk or fly free. Plane tickets cost '+fare+' gems.</p><div class="flights">'+routes+'</div>'+button('dismiss','Close','back','plain'),'routes')
     modal.showModal()
     atlas()
   }
   function atlas() {
-    if(!$('#atlas')) return
+    if(!modal.open || !$('#atlas')) return
     const c=$('#atlas').getContext('2d')
-    c.drawImage(map.ground,map.pad,map.pad,mapSize.x,mapSize.y,0,0,320,200)
-    for(const {sprite,x,y} of map.objects) c.drawImage(sprite,(x-sprite.width/2)/7.5,(y-sprite.height+14)/7.5,sprite.width/7.5,sprite.height/7.5)
-    c.font='20px "Jersey 10"'
-    c.fillStyle='#141733'
-    cities.forEach(city=>c.fillText(city.name,city.x/7.5-24,city.y/7.5-17))
+    if(!map.atlas) {
+      const atlas=map.atlas=document.createElement('canvas')
+      atlas.width=640
+      atlas.height=400
+      const layer=atlas.getContext('2d')
+      layer.drawImage(map.ground,map.pad,map.pad,mapSize.x/2,mapSize.y/2,0,0,640,400)
+      for(const {sprite,x,y} of map.objects) layer.drawImage(sprite,(x-sprite.width/2)/8,(y-sprite.height+14)/8,sprite.width/8,sprite.height/8)
+      layer.font='26px "Jersey 10"'
+      layer.textAlign='center'
+      for(const city of cities) {
+        const x=Math.max(65,city.x/8), y=city.y/8-23
+        layer.fillStyle='#161a37'
+        const w=layer.measureText(city.name).width+12
+        layer.fillRect(x-w/2,y-20,w,27)
+        layer.fillStyle='#fffbd3'
+        layer.fillText(city.name,x,y)
+      }
+    }
+    c.drawImage(map.atlas,0,0)
     for(const p of [...others(),me]) {
-      c.fillStyle='#171433';c.fillRect(p.x/7.5-5,p.y/7.5-5,10,10)
-      c.fillStyle=p===me?'#ffda24':'white';c.fillRect(p.x/7.5-3,p.y/7.5-3,6,6)
+      c.fillStyle='#171433';c.fillRect(p.x/8-8,p.y/8-8,16,16)
+      c.fillStyle=p===me?'#ffda24':'white';c.fillRect(p.x/8-5,p.y/8-5,10,10)
     }
   }
   function update(playersList) {
@@ -100,13 +127,14 @@ export function exploration(socket,ui) {
     if(players.length>old.length && old.length) {play('join');toast('A mage joined the world!')}
     const active=others().filter(p=>p.online&&!p.busy).sort((a,b)=>distance(a,me)-distance(b,me))
     near=active.find(p=>distance(p,me)<=reach)
-    const city=cities.find(c=>distance(me,c)<240)
-    $('.location').textContent=city?.name||'Western Ghats'
+    const city=cities[region(me.x,me.y)]
+    buttons()
+    $('.location').textContent=city.name
     $('.online-count').textContent=players.filter(p=>p.online).length+' online'
     const hint=$('.nearby')
     hint.hidden=!!near
     const nearest=active[0]
-    hint.textContent=nearest?nearest.name+'  ·  '+Math.round(distance(nearest,me))+' m  '+direction(nearest):
+    hint.textContent=nearest?nearest.name+'  ·  '+cities[region(nearest.x,nearest.y)].name+'  ·  '+Math.round(distance(nearest,me))+' m  '+direction(nearest):
       area==='public'?'Explore while you wait for a mage':'Invite a friend to duel'
     const challenge=$('[data-action=challenge]')
     challenge.hidden=!near
@@ -121,14 +149,14 @@ export function exploration(socket,ui) {
     if(ms-old<30 || !me)return
     old=ms
     move()
-    const t=ms/1000,w=scene.width,h=scene.height
+    const t=(Date.now()%3600000)/1000,w=scene.width,h=scene.height
     for(const p of players) {
       p.sx+=(p.x-p.sx)*.54
       p.sy+=(p.y-p.sy)*.54
       p.lift+=((p.fly?38:0)-p.lift)*.25
     }
     const cx=Math.round(me.sx-w/2),cy=Math.round(me.sy-h/2-12)
-    ctx.drawImage(map.ground,-map.pad-cx,-map.pad-cy)
+    ctx.drawImage(map.ground,-map.pad*2-cx,-map.pad*2-cy,map.ground.width*2,map.ground.height*2)
     ctx.save()
     ctx.translate(-cx,-cy)
     ctx.textAlign='center'
@@ -145,6 +173,40 @@ export function exploration(socket,ui) {
       ctx.fillStyle='#ffdf79'
       ctx.fillText(city.landmark,city.x,city.y-74)
     }
+    const animal=(sprite,x,y,left=false,hop=0)=>{
+      box(x-10,y-4,21,5,'#21214744')
+      ctx.save()
+      ctx.translate(Math.round(x),Math.round(y-hop))
+      if(left)ctx.scale(-1,1)
+      ctx.drawImage(sprite,-Math.floor(sprite.width/2),14-sprite.height)
+      ctx.restore()
+    }
+    const town=cities[region(me.x,me.y)]
+    const {x:tx,y:ty}=town
+    animal(map.merchant,tx+100,ty+21,false,Math.sin(t*3))
+    animal(map.horses[0],tx+158,ty+29,true)
+    animal(map.fox,tx-70+Math.sin(t*.53)*34,ty+56,Math.cos(t*.53)<0,Math.abs(Math.sin(t*6))*2)
+    animal(map.rabbit,tx+65+Math.sin(t*.78)*14,ty+62,false,Math.max(0,Math.sin(t*5))*5)
+    npc={x:tx-107+Math.sin(t*.54)*20,y:ty+6+Math.cos(t*.54)*16}
+    ctx.save()
+    ctx.filter='hue-rotate(91deg)'
+    animal(avatars[0](t,true),npc.x,npc.y,Math.cos(t*.54)<0,8)
+    ctx.restore()
+    for(const [label,x,y] of [['Shop',tx+117,ty-54],['Rune Bot',npc.x,npc.y-62]]) {
+      box(x-30,y,60,16,'#191940')
+      ctx.fillStyle='#ffdf69'
+      ctx.fillText(label,x,y+12)
+    }
+    // Regional weather moves at a different speed from the ground.
+    const zone=region(me.x,me.y)
+    for(let j=0;j<42;j++){
+      const dx=((j*157+Math.sin(t+j)*7)%w+w)%w
+      const dy=(j*67+(zone===3?35:14)*t)%h
+      const color=['#fffeab','#ffffb5','#3efbff','#fff','#ffe656','#98f683','#eb83ff','#ffb540'][zone]
+      ctx.globalAlpha=.38+Math.sin(j+t*2)*.3
+      box(cx+dx,cy+(zone===3?dy:h-dy),2,zone===2?6:2,color)
+    }
+    ctx.globalAlpha=1
     gems.forEach((g,i)=>{
       if(collected.includes(i))return
       const y=g.y-5+Math.sin(t*3+i)*3
@@ -177,16 +239,27 @@ export function exploration(socket,ui) {
       ctx.save()
       ctx.translate(x,y-lift)
       if(p.left)ctx.scale(-1,1)
-      ctx.drawImage(sprite,-27,-50)
+      if(p.ride){
+        ctx.drawImage(map.horses[moving?(Math.sin(t*12)>0?1:2):0],-38,-51)
+        ctx.drawImage(sprite,-26,-57,46,46)
+      }else ctx.drawImage(sprite,-27,-50)
       ctx.restore()
       const label=(p===me?'You':p.name)+(p.busy?' • In duel':!p.online?' • Away':'')
       const width=Math.ceil(ctx.measureText(label).width)+12
-      let top=y-66-lift
+      let top=y-66-lift-(p.ride?9:0)
       while(labels.some(rect=>Math.abs(rect.x-x)<(rect.width+width)/2 && Math.abs(rect.top-top)<18))top-=19
       labels.push({top,width,x})
       box(x-width/2,top,width,17,'#141632ee')
       ctx.fillStyle=p===me?'#ffe464':'white'
       ctx.fillText(label,x,top+13)
+    }
+    for(let j=0;j<5;j++) {
+      const x=cx+(t*27+j*107)%(w+70)-35,y=cy+20+j*19+Math.sin(t+j)*8
+      box(x,y,5,3,'#202940')
+      for(const s of [-1,1]){
+        box(x+1+4*s,y-1,3,2,'#ffffff')
+        box(x+1+7*s,y+Math.sin(t*8+j)*3-1,4,2,'#314775')
+      }
     }
     ctx.restore()
   }
@@ -199,9 +272,9 @@ export function exploration(socket,ui) {
     app.className='exploring'
     app.innerHTML='<canvas id="map"></canvas><div class="places"><div><strong class="location"></strong><small class="online-count"></small></div>'+
       (area==='public'?'<div class="public">Public world</div>':'<button data-action="invite" title="Copy invite link">'+icon('copy')+' '+code+'</button>')+
-      '</div><div class="travel"><span>'+jewel+'<b id="gems">'+balance+'</b></span><button data-action="map">'+plane+' Map</button></div>'+
+      '</div><div class="travel"><button class="shop-link" data-action="shop">Shop</button><span>'+jewel+'<b id="gems">'+balance+'</b></span><button data-action="map">'+plane+' Map</button></div>'+
       '<div class="actions"><div class="nearby"></div>'+button('challenge','<span></span>','swords')+
-      '<div class="moves"><button data-action="run">Run <kbd>⇧</kbd></button><span>Tap to move <small>or use WASD</small></span><button data-action="fly">Fly <kbd>F</kbd></button></div></div>'
+      '<div class="moves"><button data-action="run">Run <kbd>⇧</kbd></button><span class="tip">Tap to move <small>or use WASD</small></span><button data-action="ride" hidden>Ride</button><button data-action="fly">Fly <kbd>F</kbd></button></div></div>'
     scene=$('#map')
     ctx=scene.getContext('2d')
     resize()
@@ -211,6 +284,15 @@ export function exploration(socket,ui) {
       goal={x:me.sx+(e.clientX-innerWidth/2)/scale,y:me.sy+(e.clientY-innerHeight/2)/scale-12}
     }
     scene.onpointerdown=e=>{
+      point(e)
+      if(cities.some(c=>Math.abs(c.x+116-goal.x)<36 && Math.abs(c.y-15-goal.y)<44)){shop();return}
+      if(npc && distance(goal,{x:npc.x,y:npc.y-24})<32) {
+        resetInput()
+        if(distance(me,npc)>160)return toast('Move closer to Rune Bot')
+        modal.innerHTML=panel('<h2>Rune Bot</h2><p>Ready to practice? Defeat me to earn 5 gold. Equipped items will be used.</p>'+button('spar','Duel Rune Bot','swords')+button('dismiss','Back','back','plain'))
+        modal.showModal()
+        return
+      }
       drag=e.pointerId
       scene.setPointerCapture(drag)
       point(e)
@@ -227,6 +309,10 @@ export function exploration(socket,ui) {
     last=''
   }
   function buttons() {
+    $('[data-action=ride]').hidden=!inventory.horse
+    $('[data-action=ride]').textContent=me.ride?'Dismount':'Ride'
+    $('[data-action=ride]').classList.toggle('active',me.ride)
+    $('.tip').hidden=!!inventory.horse
     $('[data-action=run]').classList.toggle('active',run)
     $('[data-action=fly]').classList.toggle('active',fly)
   }
@@ -235,6 +321,9 @@ export function exploration(socket,ui) {
       case 'run':run=!run;buttons();move(true);break
       case 'fly':fly=!fly;buttons();move(true);play('jump');break
       case 'map':travelMap();break
+      case 'shop':shop();break
+      case 'ride':fly=false;socket.emit('ride');break
+      case 'spar':modal.close();socket.emit('spar');break
       case 'invite':copy(location.origin+'/?room='+area,'Invite link');break
       case 'challenge':if(near)socket.emit('challenge',near.id);break
       case 'accept':case 'cancel':
@@ -256,6 +345,8 @@ export function exploration(socket,ui) {
   addEventListener('blur',resetInput)
   modal.addEventListener('cancel',e=>{if(offer){e.preventDefault();act('cancel')}})
   modal.addEventListener('click',e=>{
+    const item=e.target.closest('[data-buy]')
+    if(item && area)socket.emit('buy',item.dataset.buy)
     const route=e.target.closest('[data-city]')
     if(!route || !area)return
     resetInput()
@@ -266,8 +357,19 @@ export function exploration(socket,ui) {
   socket.on('wallet',data=>{
     if(data.balance>balance && collected.length<data.collected.length && area) {play('dice');toast('+1 gem')}
     balance=data.balance
+    gold=data.gold
+    inventory=data.inventory
+    if(area)buttons()
     collected=data.collected
     if($('#gems'))$('#gems').textContent=balance
+  })
+  socket.on('bought',key=>{
+    play('ready')
+    if(modal.open && $('.shop')) {
+      shop()
+      const row=$('[data-buy='+key+']')
+      row.animate([{background:'#37957c',scale:1.03},{background:'#353960',scale:1}],{duration:500})
+    }
   })
   socket.on('arrival',i=>{
     fly=false;buttons();play('join')
@@ -280,7 +382,7 @@ export function exploration(socket,ui) {
     if(!offer)return
     resetInput()
     play('join')
-    modal.innerHTML=panel('<h2>Duel Contract</h2><p>'+(offer.incoming?esc(offer.from)+' challenges you!': 'Waiting for '+esc(offer.to)+' to accept…')+'</p><p>Five hits to win. Winner earns 2 gems.</p>'+
+    modal.innerHTML=panel('<h2>Duel Contract</h2><p>'+(offer.incoming?esc(offer.from)+' challenges you!': 'Waiting for '+esc(offer.to)+' to accept…')+'</p><p>Reduce your rival to 0 HP. Winner earns 2 gems.</p>'+
       '<div class="timer"><div></div></div>'+(offer.incoming?button('accept','Accept Duel','swords'):'')+
       button('cancel',offer.incoming?'Decline':'Cancel','close','plain'))
     modal.showModal()
