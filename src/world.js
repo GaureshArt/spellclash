@@ -70,6 +70,7 @@ export function createWorld(onHit) {
   }
   function frame(ms) {
     requestAnimationFrame(frame)
+    if(document.body.classList.contains("in-world")) return
     const t=ms/1000, dt=Math.min(.07,t-previous)
     if(t-previous<.025) return
     previous=t

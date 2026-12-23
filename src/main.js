@@ -1,3 +1,4 @@
+import { exploration } from './explore.js'
 import '@fontsource/jersey-10/latin.css'
 import '@fontsource/pixelify-sans/latin-600.css'
 import './style.css'
@@ -26,6 +27,8 @@ const square = (action,label,symbol) => '<button class="square" data-action="'+a
 const panel = (content,cls='') => '<section class="panel '+cls+'"><i></i><i></i><i></i><i></i>'+content+'</section>'
 const brand = '<header>'+icon('star')+logo+icon('star')+'<div class="subtitle"><b></b>TRIVIA DUEL<b></b></div></header>'
 
+const realm = exploration(socket,{panel,button,esc,toast,copy})
+
 function toast(message) {
   const t=$('#toast')
   t.textContent=message
@@ -34,10 +37,10 @@ function toast(message) {
   toastTimer=setTimeout(()=>t.classList.remove('show'),2600)
 }
 function controls() {
-  nav.innerHTML=(game ? square('leave','Leave party','back') :
+  nav.innerHTML=(game || realm.active ? square('leave','Leave party','back') :
     '<div class="status '+(socket.connected?'online':'')+'"><span></span>'+(socket.connected?'Online':'Connecting')+'</div>')+
     '<div>'+square('sound',audioEnabled()?'Mute sound':'Enable sound',audioEnabled()?'volume':'muted')+
-    (!game || game.phase==='lobby' ? square('help','How to play','help'):'')+'</div>'
+    (!game ? square('help','How to play','help'):'')+'</div>'
 }
 function home() {
   const field = '<label for="name">Your name</label><div class="field">'+avatar(joining)+
@@ -46,18 +49,8 @@ function home() {
   const menu = joining ?
     field+'<label for="code">Party code</label><div class="field"><input id="code" autocomplete="off" autocapitalize="characters" maxlength="6" placeholder="6-letter code" value="'+esc(code)+'"></div>'+
     button('enter','Join Party','join')+button('back','Back','back','plain') :
-    field+button('create','Create Party','swords')+button('join','Join Party','join','violet')+button('practice','Practice vs Bot','bot','plain')
+    field+button('public','Enter World','swords')+'<div class="party-buttons">'+button('create','Create Party','','violet')+button('join','Join Party','join','violet')+'</div>'+button('practice','Practice vs Bot','bot','plain')
   return brand+panel(menu,'menu')
-}
-function lobby() {
-  const {players,code,me}=game
-  const playerList = [0,1].map(i=>{
-    const p=players[i]
-    return '<div class="member">'+avatar(i)+(p ? '<span>'+esc(p.name)+(i===me?' (you)':'')+'</span><em class="'+(p.ready?'green':'')+'">'+(p.ready?'Ready':'Joined')+'</em>' : '<span class="waiting">Waiting for player…</span>')+'</div>'
-  }).join('')
-  return brand+panel('<label>Party code</label><button class="code" data-action="code" title="Copy party code">'+esc(code)+icon('copy')+'</button>'+
-    button('copy','Copy Invite Link','copy','violet')+'<div class="members">'+playerList+'</div>'+
-    (players[me].ready?'<div class="waiting">Waiting for opponent…</div>':button('ready','Ready Up','check')),'lobby')
 }
 function hud() {
   return '<div class="hud">'+game.players.map(({name,hp},i)=>{
@@ -86,15 +79,15 @@ function finish() {
     '<p>'+esc(players[winner].name)+' won in '+game.round+' rounds</p><div class="score">'+
     avatar()+(5-players[1].hp)+' <span>–</span> '+(5-players[0].hp)+avatar(true)+'</div>'+
     (players[me].ready?'<div class="waiting">Waiting for opponent…</div>':button('ready',players[1].bot?'Play Again':'Rematch','swords'))+
-    button('exit','Main Menu','back','plain'),'finish')
+    (players[1].bot?button('exit','Main Menu','back','plain'):button('return','Return to World','back','plain')),'finish')
 }
 
 function render(entering=true) {
   controls()
-  const fighting=game && !['lobby','over'].includes(game.phase)
+  const fighting=game && game.phase!=='over'
   app.className = game?.phase || 'home'
   world.setState(!!fighting,game?.winner??null)
-  app.innerHTML=!game ? home() : game.phase==='lobby' ? lobby() : game.phase==='over' ? finish() : fight()
+  app.innerHTML=!game ? home() : game.phase==='over' ? finish() : fight()
   if (!entering) app.classList.add('still')
   if (game && (!socket.connected || game.paused)) {
     app.insertAdjacentHTML('beforeend','<div class="pause">'+panel('<h2>'+(!socket.connected?'Reconnecting…':'Opponent disconnected')+'</h2><p>Waiting to resume the duel…</p>'+button('exit','Main Menu','back','plain'))+'</div>')
@@ -131,7 +124,12 @@ function clock() {
 }
 setInterval(clock,50)
 
+function hideMap() {
+  realm.stop()
+  document.body.classList.remove('in-world')
+}
 function reset(message) {
+  hideMap()
   sessionStorage.removeItem('duel')
   game=session=null
   joining=pending=false
@@ -145,11 +143,20 @@ socket.on('connect',()=>{
   controls()
   if(session) socket.emit('enter',session)
 })
+socket.on('explore',data=>{
+  if(data.code==='practice')return
+  modal.close()
+  game=null
+  document.body.classList.add('in-world')
+  realm.show(data)
+  controls()
+})
 socket.on('disconnect',()=>{
+  if(realm.active) {toast('Reconnecting…');modal.close();return}
   pending=false
   render(false)
 })
-socket.on('notice',message=>{ pending=false;toast(message) })
+socket.on('notice',message=>{ pending=false;modal.close();toast(message) })
 socket.on('closed',reset)
 socket.on('joined',data=>{
   session=data
@@ -158,15 +165,12 @@ socket.on('joined',data=>{
   pending=false
 })
 socket.on('state',state=>{
+  if(realm.active)hideMap()
   const previous=game
   game=state
   ends=performance.now()+state.left
   const changed=previous?.id!==game.id
   if (changed) modal.close()
-  if(game.phase==='lobby' && previous?.players.length<state.players.length) {
-    play('join')
-    world.jump(1)
-  }
   if(changed && game.phase==='question') play('start')
   if(game.phase==='result' && changed && game.attacker!==null) {
     play('cast')
@@ -186,8 +190,8 @@ function answer(option) {
 }
 function dialog(leaving) {
   modal.innerHTML=panel(leaving ?
-    '<h2>Leave party?</h2><p>This will end the duel for both players.</p>'+button('exit','Leave Party','back')+button('dismiss','Stay','', 'plain') :
-    '<h2>How to play</h2><p>Create a party and send the link or code to a friend, then both ready up.</p><p>You each have <b>5 HP</b>. The first correct answer casts a spell and deals 1 damage.</p><p>Pick once per question in <b>15 seconds</b>. Tap an answer or press 1–4. If both miss, no damage.</p><p>Land five hits to win!</p>'+button('dismiss','Got It','check'))
+    '<h2>Leave '+(realm.active?'world':'duel')+'?</h2><p>'+(realm.active?'Your current gems and position will reset.':'This will end the duel for both players.')+'</p>'+button(game && !game.players[1].bot?'return':'exit','Leave','back')+button('dismiss','Stay','', 'plain') :
+    '<h2>How to play</h2><p>Enter the public world or share a private party code. Tap to move or use WASD. Get close to a mage to offer a duel.</p><p>You each have <b>5 HP</b>. The first correct answer casts a spell and deals 1 damage.</p><p>Pick once per question in <b>15 seconds</b>. Tap an answer or press 1–4. If both miss, no damage.</p><p>Win 2 gems per duel. Fly free with F or spend gems on plane trips from the map.</p>'+button('dismiss','Got It','check'))
   modal.showModal()
 }
 async function copy(value,label) {
@@ -213,6 +217,7 @@ document.addEventListener('click',e=>{
   const {action,mage,pick}=target.dataset
   if(mage!==undefined) {world.jump(+mage); play('jump');return}
   if(pick!==undefined) return answer(+pick)
+  if(realm.active)realm.act(action)
   if(action!=='sound') play(action==='roll'?'dice':action==='ready'?'ready':'click')
   switch(action) {
     case 'roll':
@@ -225,26 +230,37 @@ document.addEventListener('click',e=>{
     case 'dismiss': modal.close();break
     case 'join': joining=true;render();$('#code').focus();break
     case 'back': joining=false;code='';history.replaceState(null,'',location.pathname);render();break
-    case 'create': case 'practice': case 'enter':
+    case 'public': case 'create': case 'practice': case 'enter':
       if(!name.trim()) {$('#name').focus();return toast('Choose a name first.')}
       if(joining && code.length!==6) {$('#code').focus();return toast('Enter the 6-character party code.')}
       if(!socket.connected) return toast('Connecting to the server…')
       if(pending || session) return
-      pending=true
       localStorage.player=name=name.trim()
-      socket.emit('enter',{name,mode:action==='enter'?'join':action,code})
+      if(action==='practice') {
+        pending=true
+        socket.emit('enter',{name,mode:action})
+      } else {
+        modal.dataset.mode=action==='enter'?'join':action
+        modal.innerHTML=panel('<h2>Choose your city</h2><p>Start together to duel right away, or meet up across the map.</p>'+button('pune','Pune','star')+button('mumbai','Mumbai','star','violet')+button('dismiss','Back','back','plain'))
+        modal.showModal()
+      }
       break
-    case 'code': copy(game.code,'Party code');break
-    case 'copy': copy(location.origin+'/?room='+game.code,'Invite link');break
+    case 'pune':case 'mumbai':
+      if(!socket.connected || pending || session)return
+      pending=true
+      modal.close()
+      socket.emit('enter',{name,mode:modal.dataset.mode,code,city:action==='pune'?1:0})
+      break
+    case 'return': modal.close();socket.emit('return');break
     case 'ready': if(socket.connected) socket.emit('ready');break
     case 'leave': dialog(true);break
     case 'exit': if(socket.connected) socket.emit('leave');reset();break
   }
 })
 document.addEventListener('keydown',e=>{
-  if(modal.open || e.repeat) return
+  if(modal.open || e.repeat || realm.active) return
   if(e.key==='Enter' && e.target.matches('input')) $('[data-action="'+(joining?'enter':'create')+'"]').click()
-  if(e.key==='Escape' && joining && !game) $('[data-action=back]').click()
+  if(e.key==='Escape' && joining && !game && !realm.active) $('[data-action=back]').click()
   if(/^[1-4]$/.test(e.key)) answer(+e.key-1)
 })
 render()

@@ -1,79 +1,230 @@
 import { randomInt } from 'node:crypto'
 import { Duel, player } from './duel.js'
+import { cities, advance, reach, distance, fare, gems } from '../shared/map.js'
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const code = () => Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('')
+const code = () => Array.from({length:6}, () => alphabet[randomInt(alphabet.length)]).join('')
+const idle = {x:0,y:0}
+const available = p => p.socket && !p.duel && !p.offer
+const snapshot = ({id,name,x,y,fly,run,red,duel,socket})=>({id,name,x,y,fly,run,red,busy:!!duel,online:!!socket})
+const notify = (p,msg)=>p.socket?.emit('notice',msg)
 
 export function attachRooms(io, timing, grace = 25000) {
-  const rooms = new Map()
+  const realms = new Map()
 
-  function close(room, message) {
-    room.stop()
-    rooms.delete(room.code)
-    for (const p of room.players) {
-      clearTimeout(p.expiry)
-      if (!p.socket) continue
-      p.socket.data = {}
-      p.socket.emit('closed', message)
+  function broadcast(realm) {
+    const list=realm.players.map(snapshot)
+    for(const p of realm.players) if(!p.duel) p.socket?.emit('positions',list)
+  }
+
+  function wallet(p) {
+    p.socket?.emit('wallet',{balance:p.balance,collected:[...p.collected]})
+  }
+
+  function explore(p) {
+    p.duel=null
+    p.move=idle
+    p.socket?.emit('explore',{id:p.id,code:p.realm.code,players:p.realm.players.map(snapshot)})
+    wallet(p)
+  }
+
+  function cancel(offer,msg) {
+    if(!offer) return
+    clearTimeout(offer.timer)
+    for(const p of [offer.sender,offer.target]) {
+      p.offer=null
+      p.socket?.emit('offer',null)
+      if(msg) notify(p,msg)
     }
   }
 
-  io.on('connection', socket => {
+  function challenge(sender,target) {
+    if (!target || sender===target || !available(sender) || !available(target)) return notify(sender,'Player unavailable')
+    if(distance(sender,target)>reach) return notify(sender,'Move closer to challenge')
+    if(sender.cooldown>Date.now()) return notify(sender,'Wait before challenging again')
+    sender.cooldown=Date.now()+4000
+    const offer={sender,target,id:crypto.randomUUID()}
+    offer.timer=setTimeout(()=>cancel(offer,'Challenge expired'),15000)
+    for(const p of [sender,target]) {
+      p.offer=offer
+      p.move=idle
+      p.socket.emit('offer',{id:offer.id,from:sender.name,to:target.name,incoming:p===target})
+    }
+  }
+
+  function begin(a,b) {
+    if(a.red && !b.red && !b.bot) [a,b]=[b,a]
+    const duel=new Duel(a.realm.code,a,()=>{
+      if(duel.phase==='over' && duel.paid!==duel.id && !b.bot) {
+        duel.paid=duel.id
+        duel.players[duel.winner].balance+=2
+      }
+      duel.players.forEach((p,i)=>p.socket?.emit('state',duel.view(i)))
+    },timing)
+    duel.players.push(b)
+    for(const p of duel.players){
+      p.duel=duel
+      p.move=idle
+      p.ready=true
+    }
+    duel.ready(0)
+    broadcast(a.realm)
+  }
+
+  function end(duel,otherMessage,leaver) {
+    duel.stop()
+    for(const p of duel.players) {
+      if(p.bot) continue
+      if(p.realm.code==='practice') {
+        remove(p,true)
+        continue
+      }
+      explore(p)
+      if(p!==leaver && otherMessage) notify(p,otherMessage)
+    }
+    broadcast(leaver.realm)
+  }
+
+  function remove(p,fromPractice=false) {
+    clearTimeout(p.expiry)
+    const realm=p.realm
+    if(p.socket) p.socket.data={}
+    p.socket=null
+    cancel(p.offer,'Challenge canceled')
+    realm.players=realm.players.filter(q=>q!==p)
+    if(!realm.players.length) realms.delete(realm.key)
+    if(fromPractice) p.duel?.stop()
+    if(p.duel && !fromPractice) end(p.duel,'Opponent left the duel',p)
+    broadcast(realm)
+  }
+
+  // Direction is the only movement input. Position, speed, pickups, fares
+  // and challenge eligibility are all resolved here.
+  const loop=setInterval(()=>{
+    for(const realm of realms.values()){
+      let changed=false
+      for(const p of realm.players){
+        if(!available(p) || (!p.move.x && !p.move.y)) continue
+        advance(p,p.move,.05)
+        if(Date.now()-p.lastInput>750) p.move=idle
+        changed=true
+        gems.forEach((g,i)=>{
+          if(!p.collected.has(i) && distance(p,g)<17) {
+            p.collected.add(i)
+            p.balance++
+            wallet(p)
+          }
+        })
+      }
+      if(changed) broadcast(realm)
+    }
+  },50)
+  loop.unref()
+  io.engine.on('close',()=>clearInterval(loop))
+
+  io.on('connection',socket=>{
+    let p
     const error = message => socket.emit('notice', message)
-    function connect(room, p) {
+    function connect(member) {
+      p=member
       clearTimeout(p.expiry)
-      p.socket = socket
-      socket.data = { room, index: room.players.indexOf(p) }
-      socket.emit('joined', { code: room.code, token: p.token })
-      room.updatePresence()
+      p.socket=socket
+      socket.emit('joined',{code:p.realm.key,token:p.token})
+      if(p.duel) p.duel.updatePresence()
+      else explore(p)
+      broadcast(p.realm)
     }
 
-    socket.on('enter', data => {
-      if (socket.data.room || !data) return
-      const name = typeof data.name === 'string' && data.name.replace(/\s+/g, ' ').trim().slice(0, 14)
-      const room = rooms.get(data.code)
-      if (data.token) {
-        const p = room?.players.find(p => p.token === data.token)
-        if (!p || p.socket) return socket.emit('closed', 'Your session has ended.')
-        return connect(room, p)
+    socket.on('enter',data=>{
+      if(p || !data) return
+      const name=typeof data.name==='string' && data.name.replace(/\s+/g,' ').trim().slice(0,14)
+      let realm=realms.get(data.code)
+      if(data.token) {
+        const saved=realm?.players.find(q=>q.token===data.token)
+        if(!saved || saved.socket) return socket.emit('closed','Your session has ended.')
+        return connect(saved)
       }
-      if (!name) return error('Choose a name first.')
-      const p = player(name)
-      if (data.mode === 'join') {
-        if (!room) return error('Party not found. Check your code.')
-        if (room.players.length === 2) return error('This party is full.')
-        room.players.push(p)
-        return connect(room, p)
+      if(!name) return error('Choose a name first.')
+      if(!['join','create','public','practice'].includes(data.mode)) return
+      if(data.mode==='join') {
+        if(!realm || realm.code==='public' || realm.code==='practice') return error('Party not found. Check your code.')
+        if(realm.players.length>=2) return error('This party is full.')
+      } else {
+        let key=code()
+        while(realms.has(key)) key=code()
+        if(data.mode==='public') key='public'
+        realm=realms.get(key)||{key,code:data.mode==='practice'?'practice':key,players:[]}
+        if(realm.players.length>=40) return error('World full. Create a party instead.')
+        realms.set(key,realm)
       }
-      if (!['create', 'practice'].includes(data.mode)) return
-      let key = code()
-      while (rooms.has(key)) key = code()
-      const duel = new Duel(key, p, () => {
-        duel.players.forEach(({ socket }, i) => socket?.emit('state', duel.view(i)))
-      }, timing)
-      rooms.set(key, duel)
-      if (data.mode === 'practice') duel.players.push(player('Rune Bot', true))
-      connect(duel, p)
-      if (data.mode === 'practice') duel.ready(0)
+      const city=cities[data.city===1?1:0]
+      const peers=realm.players.filter(q=>distance(q,city)<100).length
+      const member={
+        ...player(name),realm,id:crypto.randomUUID(),balance:5,collected:new Set(),
+        red:realm.players.length===1?!realm.players[0].red:!!(realm.players.length%2),
+        x:city.x+(peers%5-1)*30,y:city.y+Math.floor(peers/5)*26,
+        move:idle,run:false,fly:false
+      }
+      realm.players.push(member)
+      connect(member)
+      if(data.mode==='practice') begin(member,player('Rune Bot',true))
     })
-
-    socket.on('ready', () => socket.data.room?.ready(socket.data.index))
-    socket.on('answer', data => socket.data.room?.answer(socket.data.index, data?.id, data?.option))
-    socket.on('leave', () => {
-      const { room, index } = socket.data
-      if (!room) return
-      room.players[index].socket = null
-      socket.data = {}
-      close(room, 'Your opponent left the party.')
+    socket.on('move',data=>{
+      if(!p || !available(p) || !data || !Number.isFinite(data.x) || !Number.isFinite(data.y)) return
+      const changed=p.fly!==!!data.fly || p.run!==!!data.run
+      p.fly=!!data.fly
+      p.run=!!data.run
+      p.lastInput=Date.now()
+      p.move={x:Math.sign(data.x),y:Math.sign(data.y)}
+      if(changed) {
+        advance(p,idle,0)
+        broadcast(p.realm)
+      }
     })
-    socket.on('disconnect', () => {
-      const { room, index } = socket.data
-      if (!room) return
-      const p = room.players[index]
-      p.socket = null
-      p.expiry = setTimeout(() => close(room, 'Your opponent disconnected.'), grace)
-      room.updatePresence()
+    socket.on('travel',index=>{
+      if(!p || !available(p) || ![0,1].includes(index)) return
+      const place=cities[index]
+      if(distance(p,place)<reach) return error('Already in '+place.name)
+      if(p.balance<fare) return error('Collect more gems or travel for free on foot')
+      p.balance-=fare
+      p.x=place.x+30
+      p.y=place.y
+      p.move=idle
+      p.fly=false
+      wallet(p)
+      socket.emit('arrival',index)
+      broadcast(p.realm)
+    })
+    socket.on('challenge',id=>{
+      if(p) challenge(p,p.realm.players.find(q=>q.id===id))
+    })
+    socket.on('respond',data=>{
+      const offer=p?.offer
+      if(!offer || data?.id!==offer.id) return
+      const {sender,target}=offer
+      if(!data.accept) return cancel(offer,p===target?'Challenge declined':'Challenge canceled')
+      if(p!==target) return
+      cancel(offer)
+      if(distance(sender,target)<=reach && available(sender) && available(target)) begin(sender,target)
+    })
+    socket.on('ready',()=>p?.duel?.ready(p.duel.players.indexOf(p)))
+    socket.on('answer',data=>p?.duel?.answer(p.duel.players.indexOf(p),data?.id,data?.option))
+    socket.on('return',()=>{
+      if(p?.duel && p.realm.code!=='practice') end(p.duel,'Opponent returned to the world',p)
+    })
+    socket.on('leave',()=>{
+      if(p) remove(p,p.realm.code==='practice')
+      p=null
+    })
+    socket.on('disconnect',()=>{
+      if(!p) return
+      p.socket=null
+      p.move=idle
+      cancel(p.offer,'Challenge canceled')
+      p.expiry=setTimeout(()=>remove(p,p.realm.code==='practice'), grace)
+      p.duel?.updatePresence()
+      broadcast(p.realm)
     })
   })
-  return rooms
+  return realms
 }
