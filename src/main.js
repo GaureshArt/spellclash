@@ -12,7 +12,13 @@ const $ = (selector) => document.querySelector(selector)
 const app = $('#app'),
   modal = $('dialog'),
   nav = $('nav')
-const socket = io()
+// Vercel Functions expose Socket.IO beneath the function route. Keep the
+// normal same-origin endpoint for the local Express/Vite development server.
+const socket = io({
+  path: import.meta.env.PROD ? '/api/socket-io/socket.io' : '/socket.io',
+  transports: import.meta.env.PROD ? ['websocket'] : ['polling', 'websocket'],
+  reconnection: true,
+})
 const world = createWorld(hit)
 const logo = wordmark()
 const pick = (items) => items[Math.floor(Math.random() * items.length)]
