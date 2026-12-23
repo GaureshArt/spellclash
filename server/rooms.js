@@ -1,3 +1,5 @@
+import { nearbyRival, rivals } from '../shared/encounters.js'
+import { wifiHost } from './invite.js'
 import { purchase } from '../shared/shop.js'
 import { randomInt } from 'node:crypto'
 import { Duel, player } from './duel.js'
@@ -78,7 +80,7 @@ export function attachRooms(io, timing, grace = 25000) {
       () => {
         if (duel.phase === 'over' && duel.paid !== duel.id && b.bot && duel.winner === 0) {
           duel.paid = duel.id
-          a.gold += 5
+          a.gold += rivals[b.rival]?.gold ?? 5
         }
         if (duel.phase === 'over' && duel.paid !== duel.id && !b.bot) {
           duel.paid = duel.id
@@ -148,6 +150,7 @@ export function attachRooms(io, timing, grace = 25000) {
 
   io.on('connection', (socket) => {
     let p
+    socket.emit('serverInfo', { time: Date.now(), lan: wifiHost(socket.request) })
     const error = (message) => socket.emit('notice', message)
     function connect(member) {
       p = member
@@ -243,9 +246,13 @@ export function attachRooms(io, timing, grace = 25000) {
       socket.emit('arrival', index)
       broadcast(p.realm)
     })
-    socket.on('spar', () => {
-      if (p && available(p) && cities.some((c) => distance({ x: c.x - 107, y: c.y + 6 }, p) < 190))
-        begin(p, player('Rune Bot', true))
+    socket.on('spar', (key) => {
+      if (!p || !available(p)) return
+      const rival = nearbyRival(p, key, Date.now() / 1000)
+      if (!rival) return error('Move closer to that mage.')
+      const bot = player(rival.name, true)
+      bot.rival = rival.key
+      begin(p, bot)
     })
     socket.on('challenge', (id) => {
       if (p)

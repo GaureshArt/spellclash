@@ -1,3 +1,5 @@
+import { locals, atShop, sparRange, stallAt } from '../shared/encounters.js'
+import { items } from './items.js'
 import { catalog } from '../shared/shop.js'
 import { buildMap } from './landscape.js'
 import { makeMage } from './mage.js'
@@ -10,10 +12,10 @@ const $ = (s) => document.querySelector(s)
 const keys = new Set()
 const plane =
   '<svg class="icon" viewBox="0 0 16 16"><path fill="currentColor" d="M7 1h2v1h1v4l6 3v2l-6-1v3l2 1v1H4v-1l2-1v-3l-6 1V9l6-3V2h1z"/></svg>'
-const jewel = '<span class="jewel"></span>'
-const avatars = [false, true].map((red) => {
+const jewel = items.gems
+const avatars = [0, 1, 2, 3, 4].map((index) => {
   const canvas = document.createElement('canvas'),
-    model = makeMage(+red),
+    model = makeMage(index),
     frame = part()
   frame.add(model.root)
   frame.position.set(26, 8, 0)
@@ -46,8 +48,20 @@ export function exploration(socket, ui) {
     goal,
     scale
   let gold = 0,
-    inventory = {},
-    npc
+    inventory = {}
+  let residents = [],
+    selected,
+    insideShop = false,
+    offset = 0,
+    inviteOrigin = location.origin
+  socket.on('serverInfo', (info) => {
+    offset = info.time - Date.now()
+    if (info.lan && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+      const address = new URL(location.origin)
+      address.hostname = info.lan
+      inviteOrigin = address.origin
+    }
+  })
   let run = false,
     fly = false,
     last = '',
@@ -99,40 +113,91 @@ export function exploration(socket, ui) {
   }
   function shop() {
     resetInput()
-    const items = catalog
+    const rows = catalog
       .map(({ key, name, price, detail }) => {
-        const coins = key === 'gems'
-        const owned = inventory[key]
-        const cost = coins ? price + ' gold' : price + ' ' + jewel
+        const coins = key === 'gems',
+          owned = inventory[key]
+        const short = (coins ? gold : balance) < price
+        const cost = price + ' ' + (coins ? items.gold : jewel)
         return (
           '<button class="item" data-buy="' +
           key +
           '" ' +
-          (owned || (coins ? gold : balance) < price ? 'disabled' : '') +
-          '><span>' +
+          (owned || short ? 'disabled' : '') +
+          '>' +
+          '<span class="item-art ' +
+          key +
+          '">' +
+          items[key] +
+          '</span><span class="description">' +
           name +
           '<small>' +
           detail +
-          '</small></span><b>' +
-          (owned ? 'Owned' : cost) +
+          '</small></span>' +
+          '<b class="' +
+          (owned ? 'owned' : '') +
+          '">' +
+          (owned ? 'Owned' : cost + '<span class="sr-only">' + (coins ? ' gold' : ' gems') + '</span>') +
           '</b></button>'
         )
       })
       .join('')
+    const town = cities[region(me.x, me.y)]
     modal.innerHTML = panel(
-      '<h2>Mage Market</h2><div class="purse">' +
+      '<div class="canopy"></div><div class="shop-heading">' +
+        '<img alt="" class="keeper" src="' +
+        map.merchant.toDataURL() +
+        '"><div><small>' +
+        town.name +
+        '</small><h2>Mage Market</h2></div>' +
+        '<button class="square" aria-label="Close shop" data-action="dismiss">' +
+        icon('close') +
+        '</button></div>' +
+        '<div class="purse"><span>' +
+        items.gold +
         gold +
-        ' gold &nbsp; ' +
+        ' gold</span><span>' +
         jewel +
-        ' ' +
         balance +
-        ' gems</div>' +
-        items +
-        '<p>Spells and potions activate once automatically. Find gems around the world for bonus gold.</p>' +
-        button('dismiss', 'Close', 'back', 'plain'),
+        ' gems</span></div>' +
+        rows +
+        '<p>Potions and spells activate automatically once. Horses stay with you for this session.</p>',
       'shop'
     )
     if (!modal.open) modal.showModal()
+  }
+  function talk(n) {
+    resetInput()
+    if (distance(me, n) > sparRange) return toast('Move closer to ' + n.name)
+    selected = n.key
+    const sprite = n.palette ? avatars[n.palette](0, false) : map[n.key]
+    modal.innerHTML = panel(
+      '<div class="portrait ' +
+        n.key +
+        '"><img alt="" src="' +
+        sprite.toDataURL() +
+        '"></div>' +
+        '<h2>' +
+        n.name +
+        '</h2><div class="tier">' +
+        n.tier +
+        '</div><p>' +
+        n.greeting +
+        '</p>' +
+        (n.palette
+          ? '<div class="reward">' +
+            items.gold +
+            ' Win ' +
+            n.gold +
+            ' gold</div><small>Equipped items will be used.</small>' +
+            button('spar', 'Duel ' + n.name, 'swords')
+          : n.key === 'guide'
+            ? button('map', 'World Map', 'star')
+            : button('shop', 'Shop', 'star')) +
+        button('dismiss', 'Back', 'back', 'plain'),
+      'conversation'
+    )
+    modal.showModal()
   }
   function travelMap() {
     resetInput()
@@ -222,11 +287,17 @@ export function exploration(socket, ui) {
       .sort((a, b) => distance(a, me) - distance(b, me))
     near = active.find((p) => distance(p, me) <= reach)
     const city = cities[region(me.x, me.y)]
+    const inside = atShop(me, insideShop)
+    if (!insideShop && inside && !disabled() && !offer) {
+      play('join')
+      shop()
+    }
+    insideShop = inside
     buttons()
     $('.location').textContent = city.name
     $('.online-count').textContent = players.filter((p) => p.online).length + ' online'
     const hint = $('.nearby')
-    hint.hidden = !!near
+    hint.hidden = !!near || (!active.length && !!$('[data-action=solo]').dataset.rival)
     const nearest = active[0]
     hint.textContent = nearest
       ? nearest.name +
@@ -237,12 +308,25 @@ export function exploration(socket, ui) {
         ' m  ' +
         direction(nearest)
       : area === 'public'
-        ? 'Explore while you wait for a mage'
+        ? 'Tap a mage with crossed swords to duel'
         : 'Invite a friend to duel'
     const challenge = $('[data-action=challenge]')
     challenge.hidden = !near
     if (near) challenge.querySelector('span').textContent = 'Duel ' + near.name
     atlas()
+  }
+  function soloPrompt() {
+    const solo = $('[data-action=solo]')
+    const nearest = others().some((p) => p.online && !p.busy)
+      ? null
+      : residents
+          .filter((n) => n.palette && distance(me, n) <= sparRange)
+          .sort((a, b) => distance(a, me) - distance(b, me))[0]
+    if (solo.dataset.rival === (nearest?.key ?? '')) return
+    solo.dataset.rival = nearest?.key ?? ''
+    solo.hidden = !nearest
+    if (nearest) solo.querySelector('span').textContent = 'Duel ' + nearest.name
+    $('.nearby').hidden = !!near || !!nearest
   }
   function direction(p) {
     return ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'][
@@ -254,7 +338,7 @@ export function exploration(socket, ui) {
     if (ms - old < 30 || !me) return
     old = ms
     move()
-    const t = Date.now() / 1000,
+    const t = (Date.now() + offset) / 1000,
       w = scene.width,
       h = scene.height
     for (const p of players) {
@@ -280,6 +364,13 @@ export function exploration(socket, ui) {
       ctx.fillRect(Math.round(x), Math.round(y), w, h)
     }
     const visible = (o) => Math.abs(o.x - me.x) < w / 2 + 140 && Math.abs(o.y - me.y) < h / 2 + 190
+    const glow = (x, y, r, color) => {
+      const fill = ctx.createRadialGradient(x, y, 0, x, y, r)
+      fill.addColorStop(0, color + 'cd')
+      fill.addColorStop(1, color + '00')
+      ctx.fillStyle = fill
+      ctx.fillRect(x - r, y - r, 2 * r, 2 * r)
+    }
     for (const { sprite, x, y } of map.objects) {
       if (!visible({ x, y })) continue
       // Fade foreground scenery as a walking player passes behind it.
@@ -289,12 +380,43 @@ export function exploration(socket, ui) {
       box(x - sprite.width * 0.3, y - 5, sprite.width * 0.62, 10, '#20274542')
       ctx.drawImage(sprite, Math.round(x - sprite.width / 2), Math.round(y + 14 - sprite.height))
       ctx.globalAlpha = 1
+      if (sprite === map.lamp) {
+        glow(x, y - 24, 19 + Math.sin(t * 4 + x) * 2, '#ffb72e')
+        box(x - 2, y - 27, 4, 6, '#fffac4')
+      }
+      if (map.homes.includes(sprite)) {
+        for (let n = 0; n < 6; n++) {
+          const phase = (t * 0.25 + n / 6 + x) % 1
+          ctx.globalAlpha = (1 - phase) * 0.52
+          box(
+            x - 13 + Math.sin(t + phase * 7) * 4 + phase * 10,
+            y - 68 - 36 * phase,
+            4 + phase * 4,
+            5,
+            '#fff7dd'
+          )
+        }
+        ctx.globalAlpha = 1
+      }
     }
     for (const city of cities) {
       box(city.x - 49, city.y - 87, 98, 18, '#161834')
       ctx.fillStyle = '#ffdf79'
       ctx.fillText(city.landmark, city.x, city.y - 74)
     }
+    gems.forEach((g, i) => {
+      if (collected.includes(i)) return
+      const y = g.y - 5 + Math.sin(t * 3 + i) * 3
+      if (!visible(g)) return
+      glow(g.x, y, 13, '#ff9bfd')
+      box(g.x - 5, g.y + 2, 11, 3, '#23502977')
+      for (let n = -3; n <= 3; n++) {
+        const r = 7 - Math.abs(n) * 2
+        box(g.x - r, y + n * 2, r * 2, 2, n > 0 ? '#7229bf' : '#bd57ff')
+      }
+      box(g.x - 2, y - 4, 3, 4, '#fdf1ff')
+      box(g.x + 7, y - 6, 2, 2, '#fff')
+    })
     const animal = (sprite, x, y, left = false, hop = 0) => {
       box(x - 10, y - 4, 21, 5, '#21214744')
       ctx.save()
@@ -315,19 +437,35 @@ export function exploration(socket, ui) {
       Math.abs(Math.sin(t * 6)) * 2
     )
     animal(map.rabbit, tx + 65 + Math.sin(t * 0.78) * 14, ty + 62, false, Math.max(0, Math.sin(t * 5)) * 5)
-    npc = { x: tx - 107 + Math.sin(t * 0.54) * 20, y: ty + 6 + Math.cos(t * 0.54) * 16 }
-    ctx.save()
-    ctx.filter = 'hue-rotate(255deg)'
-    animal(avatars[0](t, true), npc.x, npc.y, Math.cos(t * 0.54) < 0, 8)
-    ctx.restore()
-    for (const [label, x, y] of [
-      ['Shop', tx + 117, ty - 54],
-      ['Rune Bot', npc.x, npc.y - 62],
-    ]) {
-      box(x - 30, y, 60, 16, '#191940')
-      ctx.fillStyle = '#ffdf69'
-      ctx.fillText(label, x, y + 12)
+    function tag(label, x, y, duelist = false) {
+      const length = Math.ceil(ctx.measureText(label).width) + 12
+      const left = Math.round(x - length / 2)
+      box(left, y, length, 17, '#13122c')
+      box(left + 2, y + 2, length - 4, 13, duelist ? '#492137' : '#262945')
+      ctx.fillStyle = duelist ? '#ffdd7a' : '#fff4cb'
+      ctx.fillText(label, Math.round(x), Math.round(y) + 13)
+      if (duelist) {
+        for (const s of [-1, 1]) {
+          for (let i = 0; i < 10; i++) box(x + s * (i - 5), y - 11 + i, 2, 2, i < 7 ? '#fff5ca' : '#fcae34')
+          box(x + s * 3 - 1, y - 5, 5, 1, '#ffbb3e')
+        }
+      }
     }
+    residents = locals(town, t)
+    soloPrompt()
+    for (const n of residents) {
+      if (n.palette) {
+        const bob = 2 + Math.sin(t * 2 + n.palette) * 2
+        animal(avatars[n.palette](t, true), n.x, n.y, n.left, 6 + bob)
+        tag(n.name, n.x, n.y - 66 - bob, true)
+      } else {
+        animal(map[n.key], n.x, n.y, n.left, Math.abs(Math.sin(t * 5)) * 2)
+        box(n.x - 7, n.y - 50, 15, 10, '#161530')
+        box(n.x - 4, n.y - 40, 3, 3, '#161530')
+        for (const dx of [-4, 0, 4]) box(n.x + dx - 1, n.y - 46, 2, 2, '#ffdf79')
+      }
+    }
+    tag('Shop', tx + 117, ty - 56)
     // Regional weather moves at a different speed from the ground.
     const zone = region(me.x, me.y)
     for (let j = 0; j < 42; j++) {
@@ -340,17 +478,6 @@ export function exploration(socket, ui) {
       box(cx + dx, cy + (zone === 3 ? dy : h - dy), 2, zone === 2 ? 6 : 2, color)
     }
     ctx.globalAlpha = 1
-    gems.forEach((g, i) => {
-      if (collected.includes(i)) return
-      const y = g.y - 5 + Math.sin(t * 3 + i) * 3
-      box(g.x - 5, g.y + 2, 11, 3, '#23502977')
-      for (let n = -3; n <= 3; n++) {
-        const r = 7 - Math.abs(n) * 2
-        box(g.x - r, y + n * 2, r * 2, 2, n > 0 ? '#7229bf' : '#bd57ff')
-      }
-      box(g.x - 2, y - 4, 3, 4, '#fdf1ff')
-      box(g.x + 7, y - 6, 2, 2, '#fff')
-    })
     if (goal) {
       ctx.strokeStyle = 'white'
       ctx.lineWidth = 2
@@ -427,15 +554,20 @@ export function exploration(socket, ui) {
           ' ' +
           code +
           '</button>') +
-      '</div><div class="travel"><button class="shop-link" data-action="shop">Shop</button><span>' +
+      '</div><div class="travel"><button class="shop-link" data-action="shop">' +
+      items.shop +
+      ' Shop</button><span>' +
       jewel +
       '<b id="gems">' +
       balance +
       '</b></span><button data-action="map">' +
-      plane +
+      items.map +
       ' Map</button></div>' +
       '<div class="actions"><div class="nearby"></div>' +
       button('challenge', '<span></span>', 'swords') +
+      '<button hidden data-action="solo" class="solo">' +
+      icon('swords') +
+      '<span></span><kbd>E</kbd></button>' +
       '<div class="moves"><button data-action="run">Run <kbd>⇧</kbd></button><span class="tip">Tap to move <small>or use WASD</small></span><button data-action="ride" hidden>Ride</button><button data-action="fly">Fly <kbd>F</kbd></button></div></div>'
     scene = $('#map')
     ctx = scene.getContext('2d')
@@ -450,19 +582,16 @@ export function exploration(socket, ui) {
     }
     scene.onpointerdown = (e) => {
       point(e)
-      if (cities.some((c) => Math.abs(c.x + 116 - goal.x) < 36 && Math.abs(c.y - 15 - goal.y) < 44)) {
+      const stall = stallAt(cities[region(me.x, me.y)])
+      if (Math.abs(stall.x - goal.x) < 36 && goal.y > stall.y - 60 && goal.y < stall.y + 23) {
         shop()
         return
       }
-      if (npc && distance(goal, { x: npc.x, y: npc.y - 24 }) < 32) {
-        resetInput()
-        if (distance(me, npc) > 160) return toast('Move closer to Rune Bot')
-        modal.innerHTML = panel(
-          '<h2>Rune Bot</h2><p>Ready to practice? Defeat me to earn 5 gold. Equipped items will be used.</p>' +
-            button('spar', 'Duel Rune Bot', 'swords') +
-            button('dismiss', 'Back', 'back', 'plain')
-        )
-        modal.showModal()
+      const n = residents.find(
+        (n) => Math.abs(goal.x - n.x) < 24 && goal.y < n.y + 5 && goal.y > n.y - (n.palette ? 76 : 51)
+      )
+      if (n) {
+        talk(n)
         return
       }
       drag = e.pointerId
@@ -477,6 +606,9 @@ export function exploration(socket, ui) {
   function stop() {
     cancelAnimationFrame(raf)
     area = offer = me = null
+    residents = []
+    insideShop = false
+    selected = null
     players = []
     resetInput()
     last = ''
@@ -503,6 +635,7 @@ export function exploration(socket, ui) {
         play('jump')
         break
       case 'map':
+        modal.close()
         travelMap()
         break
       case 'shop':
@@ -514,11 +647,19 @@ export function exploration(socket, ui) {
         break
       case 'spar':
         modal.close()
-        socket.emit('spar')
+        socket.emit('spar', selected)
         break
       case 'invite':
-        copy(location.origin + '/?room=' + area, 'Invite link')
+        copy(
+          inviteOrigin + '/?room=' + area,
+          inviteOrigin === location.origin ? 'Invite link' : 'Wi-Fi invite link'
+        )
         break
+      case 'solo': {
+        const person = residents.find((n) => n.key === $('[data-action=solo]').dataset.rival)
+        if (person) talk(person)
+        break
+      }
       case 'challenge':
         if (near) socket.emit('challenge', near.id)
         break
@@ -534,7 +675,7 @@ export function exploration(socket, ui) {
     if (key === 'f') act('fly')
     if (key === 'h' && inventory.horse) act('ride')
     if (key === 'm') act('map')
-    if (key === 'e') act('challenge')
+    if (key === 'e') act(near ? 'challenge' : 'solo')
     keys.add(key)
     move()
   })

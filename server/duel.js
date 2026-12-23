@@ -1,3 +1,4 @@
+import { rivals } from '../shared/encounters.js'
 import { createDeck, riddle } from './questions.js'
 
 export const durations = { countdown: 3000, question: 15000, result: 2700 }
@@ -28,6 +29,7 @@ export class Duel {
     const left = this.paused ? this.remaining : Math.max(0, this.deadline - Date.now())
     return {
       code: this.code,
+      rival: this.players[1]?.rival,
       me,
       phase: this.phase,
       id: this.id,
@@ -90,9 +92,10 @@ export class Duel {
       this.players.forEach((p) => {
         p.pick = null
       })
+      const profile = rivals[this.players[1].rival]
       this.botDelay =
-        3500 +
-        Math.random() * 5500 +
+        (profile?.min ?? 3500) +
+        Math.random() * (profile?.spread ?? 5500) +
         (this.fog[1] ? 2500 : 0) +
         (this.questions[1] !== this.question ? 1800 : 0)
     }
@@ -121,7 +124,10 @@ export class Duel {
     }
     if (this.phase === 'question' && this.players[1].bot && this.players[1].pick === null) {
       this.botTimer = setTimeout(() => {
-        const offset = Math.random() < 0.75 ? 0 : 1 + Math.floor(Math.random() * 3)
+        const offset =
+          Math.random() < (rivals[this.players[1].rival]?.accuracy ?? 0.75)
+            ? 0
+            : 1 + Math.floor(Math.random() * 3)
         this.answer(1, this.id, (this.questions[1].correct + offset) % 4)
       }, this.botDelay)
     }

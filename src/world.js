@@ -9,12 +9,17 @@ export function createWorld(onHit) {
   const graphics = renderer(canvas)
   const fx = document.querySelector('#magic')
   const ctx = fx.getContext('2d')
-  const mages = [makeMage(0), makeMage(1)]
+  let opponent = 1
+  const mages = [makeMage(0), makeMage(opponent)]
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
-  const colors = [
+  const spells = [
     ['#d5ffff', '#1bdaff', '#3186ff'],
     ['#fff3b0', '#ff9331', '#ff3341'],
+    ['#fff8f9', '#eb71ff', '#ae38fc'],
+    ['#fffba2', '#9dff47', '#17c780'],
+    ['#fff6cb', '#ffac24', '#ed3508'],
   ]
+  const colors = spells.slice(0, 2)
   let width,
     height,
     floor,
@@ -234,7 +239,13 @@ export function createWorld(onHit) {
     attack(from) {
       shot = { from, start: now() }
     },
-    setState(active, won) {
+    setState(active, won, palette = 1) {
+      if (palette !== opponent) {
+        opponent = palette
+        mages[1] = makeMage(opponent)
+        colors[1] = spells[opponent]
+        if (active === battle) resize()
+      }
       winner = won
       if (active !== battle) {
         shot = null

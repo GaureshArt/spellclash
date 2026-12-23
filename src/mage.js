@@ -3,6 +3,9 @@ import { part, box } from './voxel.js'
 const palettes = [
   [0x101437, 0x19206a, 0x233eae, 0x3060dc, 0x438aff, 0x88dcff, 0x00dbff, 0x1382ff],
   [0x280e30, 0x661234, 0xac1e3b, 0xe02d3e, 0xff4b42, 0xffad63, 0xff6621, 0xf92241],
+  [0x1b1138, 0x4a176e, 0x7124ac, 0x9643db, 0xc062ff, 0xf09dff, 0xff7bfc, 0xb431dc],
+  [0x082432, 0x0c4447, 0x087158, 0x18a267, 0x65db7c, 0xfff3aa, 0x8dfc69, 0x24cc98],
+  [0x160f2b, 0x231932, 0x362646, 0x58365c, 0xcd5724, 0xffd654, 0xffc63f, 0xff552d],
 ]
 const leather = 0x602c32,
   brown = 0xa9532e,
@@ -76,30 +79,52 @@ export function makeMage(index) {
     box(eyes, 3 * s, 1, 1.1, 2, 2.8, 1, 0xfffa9f)
   }
 
-  // The hat bends away from the direction of the duel.
-  block(head, 0, 8, 0, 27, 1.6, 21, ink)
-  block(head, 0, 9, 0, 27, 1.3, 21, main)
-  block(head, 0, 10, 0, 25, 1, 19, bright)
-  block(head, -0.5, 11, 0, 18, 3, 15, mid)
-  block(head, -0.5, 11, 0, 18.4, 2.3, 15.4, leather)
-  block(head, -0.5, 11.5, 0, 18.5, 0.8, 15.5, gold)
-  box(head, 1, 10.6, 7.9, 4.6, 3.9, 1, gold)
-  box(head, 1, 11.4, 8.5, 2.8, 2.2, 0.7, dark)
-  box(head, 1, 11.8, 9, 1.6, 1.5, 0.5, gem)
-  block(head, -1, 13, 0, 16, 2.5, 13, main)
-  block(head, -1.5, 15, 0, 14, 2.5, 12, main)
-  block(head, -2, 17, 0, 11, 2, 10, main)
-  block(head, -3, 19, 0, 9, 2, 8, bright)
-  block(head, -5, 21, 0, 8, 2, 6, main)
-  box(head, -7, 23, 0, 6, 1.5, 4, bright)
-  box(head, -10, 22, 0, 3, 2, 3, main)
-  box(head, -12, 21, 0, 2, 2, 2, mid)
-  box(head, -12, 19.5, 0, 1, 2, 1, leather)
-  box(head, -12, 18.5, 0, 2.3, 2, 2.3, gold)
-  box(head, -4, 14, 6.65, 1, 3, 1, light)
-  box(head, -4, 15, 6.65, 3, 1, 1, light)
-  box(head, 2, 17, 4.9, 1, 1, 1, hi)
-
+  if (index === 3) {
+    // Layered woodland hood with a gold leaf pin and a long feather.
+    block(head, 0, 8, 0, 19, 4, 16, main)
+    block(head, -1, 12, 0, 16, 4, 14, mid)
+    block(head, -2, 16, 0, 12, 3, 11, main)
+    block(head, -5, 19, 0, 9, 2, 7, bright)
+    box(head, -4, 8, 8, 3, 4, 2, gold)
+    for (let i = 0; i < 6; i++) box(head, -5 - i * 1.3, 10 + i * 1.4, 7, 2.4, 4, 2, i % 2 ? light : gold)
+  } else if (index === 4) {
+    // Stepped crown and two swept horns.
+    block(head, 0, 8, 0, 20, 8, 15, mid)
+    block(head, 0, 16, 0, 16, 3, 13, main)
+    block(head, 0, 9, 0, 20.5, 2, 15.5, gold)
+    for (const side of [-1, 1]) {
+      box(head, side * 9, 11, 0, 5, 6, 6, bright)
+      box(head, side * 11, 15, 0, 4, 5, 5, gold)
+      box(head, side * 12, 20, 0, 2, 3, 3, light)
+      box(head, side * 5, 11, 7, 2, 5, 2, gold)
+    }
+    box(head, 0, 10, 8, 4, 10, 2, gold)
+    box(head, 0, 11, 9, 2, 5, 2, shade)
+  } else {
+    // The hat bends away from the direction of the duel.
+    block(head, 0, 8, 0, 27, 1.6, 21, ink)
+    block(head, 0, 9, 0, 27, 1.3, 21, main)
+    block(head, 0, 10, 0, 25, 1, 19, bright)
+    block(head, -0.5, 11, 0, 18, 3, 15, mid)
+    block(head, -0.5, 11, 0, 18.4, 2.3, 15.4, leather)
+    block(head, -0.5, 11.5, 0, 18.5, 0.8, 15.5, gold)
+    box(head, 1, 10.6, 7.9, 4.6, 3.9, 1, gold)
+    box(head, 1, 11.4, 8.5, 2.8, 2.2, 0.7, dark)
+    box(head, 1, 11.8, 9, 1.6, 1.5, 0.5, gem)
+    block(head, -1, 13, 0, 16, 2.5, 13, main)
+    block(head, -1.5, 15, 0, 14, 2.5, 12, main)
+    block(head, -2, 17, 0, 11, 2, 10, main)
+    block(head, -3, 19, 0, 9, 2, 8, bright)
+    block(head, -5, 21, 0, 8, 2, 6, main)
+    box(head, -7, 23, 0, 6, 1.5, 4, bright)
+    box(head, -10, 22, 0, 3, 2, 3, main)
+    box(head, -12, 21, 0, 2, 2, 2, mid)
+    box(head, -12, 19.5, 0, 1, 2, 1, leather)
+    box(head, -12, 18.5, 0, 2.3, 2, 2.3, gold)
+    box(head, -4, 14, 6.65, 1, 3, 1, light)
+    box(head, -4, 15, 6.65, 3, 1, 1, light)
+    box(head, 2, 17, 4.9, 1, 1, 1, hi)
+  }
   // Copper staff with a floating faceted crystal.
   box(staff, 0, -10, 0, 1.9, 19, 2, leather)
   box(staff, 0.45, -9, 0.8, 1, 17, 0.7, brown)

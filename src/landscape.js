@@ -1,3 +1,4 @@
+import { stallAt } from '../shared/encounters.js'
 import { box, part, renderer } from './voxel.js'
 import { cities, coast, mapSize, roads, region, riverX } from '../shared/map.js'
 
@@ -47,6 +48,18 @@ function cottage(color) {
     b(11, 11, 25, 2, 12, 2, 0x762d38)
     b(0, 31, 0, 65, 4, 55, 0x843237)
     for (let i = 0; i < 7; i++) b(0, 35 + 4 * i, 0, 64 - 6 * i, 4, 55 - 6 * i, color)
+    // Timber braces, tile courses, planter and flower heads.
+    for (let i = 0; i < 6; i++) {
+      for (let x = -24 + 3 * i; x < 25 - 3 * i; x += 10)
+        b(x + (i % 2) * 3, 35 + 4 * i, 27 - 3 * i, 8, 1, 2, 0x412745)
+    }
+    for (const x of [-19, 1, 21]) b(x, 4, 22, 2, 27, 2, 0x9d5233)
+    b(0, 27, 23, 51, 3, 3, 0x804033)
+    b(11, 8, 25, 16, 3, 3, 0x814036)
+    for (let i = 0; i < 4; i++) {
+      b(5 + i * 4, 11, 26, 4, 2, 2, 0x388135)
+      b(5 + i * 4, 12 + (i % 2), 26, 2, 2, 2, i % 2 ? 0xff677c : 0xffdd41)
+    }
     b(-14, 42, -5, 8, 23, 8, 0x804146)
     b(-14, 62, -5, 10, 4, 10, 0x9d6153)
   })
@@ -81,6 +94,17 @@ function gate(fort) {
           b(s * x + 7, h + 26, 0, 13, 7, 2, 0xff4527)
         }
         for (let i = 0; i < 4; i++) b(s * (13 - 1.5 * i), 34 + 4 * i, 0, 4 + i * 3, 5, 23, trim)
+      }
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 7; i++) {
+          b((i % 2 ? 26 : 21) * s, 11 + i * 5, 16, 5, 2, 1, i % 2 ? trim : dark)
+          b((i % 2 ? 48 : 40) * s, 5 + i * 5, 11, 6, 1, 1, dark)
+        }
+        b(76 * s, 25, 17, 12, 22, 2, 0x302c61)
+        b(76 * s, 23, 18, 8, 3, 1, 0xedba5b)
+        b(76 * s, 21, 18, 4, 2, 1, 0xedba5b)
+        b(76 * s, 31, 18, 7, 3, 1, 0xffbd50)
+        b(76 * s, 29, 18, 3, 8, 1, 0xffbd50)
       }
       b(0, 50, 0, 38, 18, 23, stone)
       b(0, 65, 0, 38, 6, 26, trim)
@@ -370,7 +394,31 @@ export function buildMap() {
         for (let j = 0; j < 4; j++) add(blocks[j % 3], x + s * (80 + j * 69), y - 85)
       }
     }
-    add(creatures.stall, x + 117, y + 6)
+    // Staggered flagstones, warm edge light, and a rune mosaic in the square.
+    for (let row = -6; row < 6; row++)
+      for (let col = -6; col < 6; col++) {
+        const u = x + col * 22 + (row % 2) * 10,
+          v = y + row * 14
+        const worn = Math.sin(u * 29 + v * 3)
+        ctx.fillStyle = worn > 0 ? '#fffcde25' : '#54182c0d'
+        ctx.fillRect(u, v, 20, 12)
+        ctx.fillStyle = '#22142e22'
+        ctx.fillRect(u + 2, v + 12, 18, 2)
+        ctx.fillRect(u + 20, v + 2, 2, 10)
+        ctx.fillStyle = '#fff7da55'
+        ctx.fillRect(u + 2, v, 12, 2)
+      }
+    for (let dx = -50; dx <= 50; dx += 2)
+      for (let dy = -32; dy <= 32; dy += 2) {
+        const d = Math.hypot(dx, dy * 1.5)
+        const star = Math.abs(dx * dy) < 48 && Math.abs(dx) + Math.abs(dy * 1.5) < 32
+        if (d >= 48) continue
+        ctx.fillStyle =
+          d > 45 || star ? '#fff0a880' : d > 40 || Math.abs(d - 34) < 1.4 ? '#67314944' : '#a3442e18'
+        ctx.fillRect(x + dx, y + dy, 2, 2)
+      }
+    const stall = stallAt({ x, y })
+    add(creatures.stall, stall.x, stall.y)
     add(bush, x - 90, y + 84)
     add(stone, x + 98, y + 102)
     add(bush, x + 110, y + 110)
@@ -386,7 +434,31 @@ export function buildMap() {
       add(lamp, x + s * 128, y - 13)
     }
   })
-  return { ground, pad, ...creatures, objects: objects.sort((a, b) => a.y - b.y) }
+  // Project each silhouette down and away from the sunlight onto the terrain.
+  const shadows = new Map()
+  ctx.save()
+  ctx.imageSmoothingEnabled = false
+  ctx.globalAlpha = 0.23
+  for (const { sprite, x, y } of objects) {
+    if (!shadows.has(sprite)) {
+      const mask = document.createElement('canvas')
+      mask.width = sprite.width
+      mask.height = sprite.height
+      const brush = mask.getContext('2d')
+      brush.drawImage(sprite, 0, 0)
+      brush.globalCompositeOperation = 'source-in'
+      brush.fillStyle = '#1d1133'
+      brush.fillRect(0, 0, mask.width, mask.height)
+      shadows.set(sprite, mask)
+    }
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.transform(1, 0, -0.47, -0.32, 0, 0)
+    ctx.drawImage(shadows.get(sprite), -sprite.width / 2, 14 - sprite.height)
+    ctx.restore()
+  }
+  ctx.restore()
+  return { ground, pad, lamp, homes, ...creatures, objects: objects.sort((a, b) => a.y - b.y) }
 }
 
 function horse(step) {
@@ -468,5 +540,40 @@ function critters() {
     }
     for (let i = -2; i <= 2; i++) b(i * 7, 15, 4, 6, 6, 6, i % 2 ? 0xae52ff : 0x52eee8)
   })
-  return { rabbit, fox, merchant, stall, horses: [horse(0), horse(1), horse(-1)] }
+  const guide = sprite(44, 57, (b) => {
+    for (const s of [-1, 1]) {
+      b(s * 4, 0, 0, 5, 6, 6, 0x5e3533)
+      b(s * 9, 12, 0, 4, 7, 5, 0xe48741)
+      b(s * 9, 9, 0, 4, 4, 5, 0xefaa67)
+    }
+    b(0, 4, 0, 17, 14, 13, 0x267674)
+    b(0, 7, 0, 18, 3, 14, 0x724337)
+    b(0, 15, 0, 18, 3, 15, 0xffc944)
+    b(0, 18, 0, 15, 12, 13, 0xf5b673)
+    b(0, 26, 0, 17, 6, 15, 0x692c27)
+    for (const s of [-1, 1]) {
+      b(s * 3, 21, 7, 2, 3, 1, 0x27182f)
+      b(s * 8, 21, 3, 3, 7, 8, 0x8d4128)
+    }
+    b(0, 28, 0, 24, 2, 20, 0xc48a33)
+    b(0, 30, 0, 15, 5, 14, 0xebac38)
+    b(0, 31, 0, 16, 2, 15, 0xcd4234)
+    b(-7, 32, 6, 3, 6, 3, 0xffefbf)
+  })
+  const keeper = sprite(48, 58, (b) => {
+    for (const s of [-1, 1]) {
+      b(s * 4, 0, 0, 6, 6, 7, 0x432638)
+      b(s * 10, 8, 0, 5, 10, 7, 0xb56539)
+      b(s * 10, 9, 0, 5.5, 3, 8, 0x422538)
+    }
+    b(0, 5, 0, 18, 13, 12, 0xf3cc90)
+    b(0, 5, 6, 14, 11, 3, 0x873823)
+    b(0, 18, 0, 16, 12, 14, 0xbc713d)
+    b(0, 26, 0, 18, 5, 16, 0x361e35)
+    b(0, 16, 7, 14, 5, 3, 0x401e30)
+    for (const s of [-1, 1]) b(s * 3, 22, 7, 2, 3, 1, 0x211426)
+    b(0, 28, 0, 19, 3, 17, 0xb93845)
+    b(-1, 31, 0, 16, 3, 12, 0xee5351)
+  })
+  return { guide, keeper, rabbit, fox, merchant, stall, horses: [horse(0), horse(1), horse(-1)] }
 }

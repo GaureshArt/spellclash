@@ -1,3 +1,4 @@
+import { rivals } from '../shared/encounters.js'
 import { exploration } from './explore.js'
 import '@fontsource/jersey-10/latin.css'
 import '@fontsource/pixelify-sans/latin-600.css'
@@ -133,7 +134,9 @@ function hud() {
         const showHit = !game.healed && game.phase === 'result' && game.attacker === 1 - i
         return (
           '<div class="player">' +
-          avatar(i) +
+          (i === 1 && game.rival
+            ? '<span class="badge ' + game.rival + '">' + avatar() + '</span>'
+            : avatar(i)) +
           '<div><div>' +
           esc(name) +
           (game.me === i ? ' <small>YOU</small>' : '') +
@@ -231,7 +234,7 @@ function finish() {
         ? ''
         : players[1].bot
           ? won
-            ? '<br>+5 gold'
+            ? '<br>+' + (rivals[game.rival]?.gold ?? 5) + ' gold'
             : ''
           : won
             ? '<br>+2 gems • +5 gold'
@@ -258,7 +261,7 @@ function render(entering = true) {
   controls()
   const fighting = game && game.phase !== 'over'
   app.className = game?.phase || 'home'
-  world.setState(!!fighting, game?.winner ?? null)
+  world.setState(!!fighting, game?.winner ?? null, rivals[game?.rival]?.palette)
   app.innerHTML = !game ? home() : game.phase === 'over' ? finish() : fight()
   if (!entering) app.classList.add('still')
   if (game && (!socket.connected || game.paused)) {
@@ -402,7 +405,7 @@ function dialog(leaving) {
           '</p>' +
           button(game && game.code !== 'practice' ? 'return' : 'exit', 'Leave', 'back') +
           button('dismiss', 'Stay', '', 'plain')
-      : '<h2>How to play</h2><p>Enter the public world or share a private party code. Tap to move or use WASD. Get close to a mage to offer a duel.</p><p>You each have <b>5 HP</b>. The first correct answer casts a spell and deals 1 damage.</p><p>Pick once per question in <b>15 seconds</b>. Tap an answer or press 1–4. If both miss, no damage.</p><p>Win 2 gems per duel. Fly free with F or spend gems on plane trips from the map.</p>' +
+      : '<h2>How to play</h2><p>Enter the public world or share a private party code. Tap to move or use WASD. Get close to a mage to offer a duel. Tap a local with crossed swords to practice, or approach a striped stall to shop.</p><p>You each have <b>5 HP</b>. The first correct answer casts a spell and deals 1 damage.</p><p>Pick once per question in <b>15 seconds</b>. Tap an answer or press 1–4. If both miss, no damage.</p><p>Win 2 gems per duel. Fly free with F or spend gems on plane trips from the map.</p>' +
           button('dismiss', 'Got It', 'check')
   )
   modal.showModal()
