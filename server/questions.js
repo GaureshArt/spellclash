@@ -126,14 +126,17 @@ Which sport uses a shuttlecock?|Badminton|Squash|Table tennis|Volleyball
 How many individual tiles are on a chessboard?|64|48|81|72
 Which mythical creature is reborn from its ashes?|Phoenix|Griffin|Basilisk|Hydra
 What is the currency of Japan?|Yen|Won|Yuan|Baht
-In Norse myth, who wields the hammer Mjölnir?|Thor|Loki|Odin|Freyr`
+In Norse myth, who wields the hammer Mjölnir?|Thor|Loki|Odin|Freyr`,
 }
 
 export const questions = Object.entries(bank).flatMap(([category, rows]) =>
-  rows.trim().split('\n').map(row => {
-    const [prompt, ...choices] = row.split('|')
-    return { category, prompt, choices }
-  })
+  rows
+    .trim()
+    .split('\n')
+    .map((row) => {
+      const [prompt, ...choices] = row.split('|')
+      return { category, prompt, choices }
+    })
 )
 
 function shuffle(items) {
@@ -156,8 +159,15 @@ export function createDeck() {
 }
 
 export function riddle() {
-  const a=13+Math.floor(Math.random()*15), b=4+Math.floor(Math.random()*6), c=13+Math.floor(Math.random()*16)
-  const value=a*b-c
-  const choices=shuffle([value,value+b,value-4,value+7])
-  return {category:'Riddle curse',prompt:'What is '+a+' × '+b+' − '+c+'?',options:choices.map(String),correct:choices.indexOf(value)}
+  const a = 13 + Math.floor(Math.random() * 15),
+    b = 4 + Math.floor(Math.random() * 6),
+    c = 13 + Math.floor(Math.random() * 16)
+  const value = a * b - c
+  const choices = shuffle([value, value + b, value - 4, value + 7])
+  return {
+    category: 'Riddle curse',
+    prompt: 'What is ' + a + ' × ' + b + ' − ' + c + '?',
+    options: choices.map(String),
+    correct: choices.indexOf(value),
+  }
 }

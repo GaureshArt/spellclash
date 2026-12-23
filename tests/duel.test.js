@@ -10,7 +10,7 @@ test('a full deck gives unique prompts and four distinct answers', () => {
     const q = draw()
     prompts.add(q.prompt)
     assert.equal(new Set(q.options).size, 4)
-    assert.equal(q.options[q.correct], questions.find(row => row.prompt === q.prompt).choices[0])
+    assert.equal(q.options[q.correct], questions.find((row) => row.prompt === q.prompt).choices[0])
   }
   assert.equal(prompts.size, questions.length)
 })
@@ -19,14 +19,16 @@ function match(t) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
   const duel = new Duel('ABCDEF', player('A'), () => {})
   duel.players.push(player('B'))
-  duel.players.forEach(p => { p.socket = {} })
+  duel.players.forEach((p) => {
+    p.socket = {}
+  })
   duel.ready(0)
   duel.ready(1)
   t.mock.timers.tick(3000)
   return duel
 }
 
-test('only the first correct answer counts, five hits win, rematch resets', t => {
+test('only the first correct answer counts, five hits win, rematch resets', (t) => {
   const duel = match(t)
   for (let n = 1; n <= 5; n++) {
     assert.equal(duel.round, n)
@@ -35,7 +37,10 @@ test('only the first correct answer counts, five hits win, rematch resets', t =>
     duel.answer(0, id, question.correct)
     duel.answer(1, id, question.correct)
     assert.equal(duel.view(1).question.correct, question.correct)
-    assert.deepEqual(duel.players.map(p => p.hp), [5, 5 - n])
+    assert.deepEqual(
+      duel.players.map((p) => p.hp),
+      [5, 5 - n]
+    )
     t.mock.timers.tick(2700)
     duel.answer(0, id, 0)
   }
@@ -48,7 +53,7 @@ test('only the first correct answer counts, five hits win, rematch resets', t =>
   assert.equal(duel.players[1].hp, 5)
 })
 
-test('no retries, invalid choices ignored, other player can still hit', t => {
+test('no retries, invalid choices ignored, other player can still hit', (t) => {
   const duel = match(t)
   const right = duel.question.correct
   for (const pick of [null, '0', 4, -1, 0.5, (right + 1) % 4, right]) duel.answer(0, duel.id, pick)
@@ -58,7 +63,7 @@ test('no retries, invalid choices ignored, other player can still hit', t => {
   assert.equal(duel.attacker, 1)
 })
 
-test('disconnect pauses the timer, timeout and double miss do no damage', t => {
+test('disconnect pauses the timer, timeout and double miss do no damage', (t) => {
   const duel = match(t)
   t.mock.timers.tick(10000)
   duel.players[1].socket = null
@@ -75,48 +80,54 @@ test('disconnect pauses the timer, timeout and double miss do no damage', t => {
   duel.answer(0, duel.id, wrong)
   duel.answer(1, duel.id, wrong)
   assert.equal(duel.phase, 'result')
-  assert.deepEqual(duel.players.map(p => p.hp), [5, 5])
+  assert.deepEqual(
+    duel.players.map((p) => p.hp),
+    [5, 5]
+  )
 })
 
-test('mist blocks hidden options server-side and clears after three seconds', t=>{
-  const d=match(t)
-  d.players[0].inventory.fog=true
-  d.answer(0,d.id,d.question.correct)
+test('mist blocks hidden options server-side and clears after three seconds', (t) => {
+  const d = match(t)
+  d.players[0].inventory.fog = true
+  d.answer(0, d.id, d.question.correct)
   t.mock.timers.tick(2700)
-  assert.equal(d.round,2)
-  assert.deepEqual(d.view(1).question.options.filter(x=>x===null),[null,null])
+  assert.equal(d.round, 2)
+  assert.deepEqual(
+    d.view(1).question.options.filter((x) => x === null),
+    [null, null]
+  )
   assert.ok(d.view(0).question.options.every(Boolean))
-  d.answer(1,d.id,0)
-  assert.equal(d.players[1].pick,null)
+  d.answer(1, d.id, 0)
+  assert.equal(d.players[1].pick, null)
   t.mock.timers.tick(3000)
-  assert.deepEqual(d.view(0).question,d.view(1).question)
-  assert.equal(d.players[0].inventory.fog,false)
+  assert.deepEqual(d.view(0).question, d.view(1).question)
+  assert.equal(d.players[0].inventory.fog, false)
 })
 
-test('curse replaces only the opposing prompt and grades the matching answer',t=>{
-  const d=match(t)
-  d.players[0].inventory.curse=true
-  for(let i=0;i<2;i++) {
-    d.answer(0,d.id,d.question.correct)
+test('curse replaces only the opposing prompt and grades the matching answer', (t) => {
+  const d = match(t)
+  d.players[0].inventory.curse = true
+  for (let i = 0; i < 2; i++) {
+    d.answer(0, d.id, d.question.correct)
     t.mock.timers.tick(2700)
   }
-  assert.equal(d.view(1).question.category,'Riddle curse')
-  assert.notEqual(d.view(0).question.prompt,d.view(1).question.prompt)
-  const [a,b,c]=d.view(1).question.prompt.match(/\d+/g).map(Number)
-  d.answer(1,d.id,d.view(1).question.options.indexOf(String(a*b-c)))
-  assert.equal(d.attacker,1)
-  assert.equal(d.players[0].hp,4)
-  assert.equal(d.players[0].inventory.curse,false)
+  assert.equal(d.view(1).question.category, 'Riddle curse')
+  assert.notEqual(d.view(0).question.prompt, d.view(1).question.prompt)
+  const [a, b, c] = d.view(1).question.prompt.match(/\d+/g).map(Number)
+  d.answer(1, d.id, d.view(1).question.options.indexOf(String(a * b - c)))
+  assert.equal(d.attacker, 1)
+  assert.equal(d.players[0].hp, 4)
+  assert.equal(d.players[0].inventory.curse, false)
 })
 
-test('a life potion is spent once at one HP and cannot exceed maximum health',t=>{
-  const d=match(t)
-  d.players[1].inventory.heal=true
-  for(const hp of [4,3,2,2,1,0]){
-    d.answer(0,d.id,d.question.correct)
-    assert.equal(d.players[1].hp,hp)
+test('a life potion is spent once at one HP and cannot exceed maximum health', (t) => {
+  const d = match(t)
+  d.players[1].inventory.heal = true
+  for (const hp of [4, 3, 2, 2, 1, 0]) {
+    d.answer(0, d.id, d.question.correct)
+    assert.equal(d.players[1].hp, hp)
     t.mock.timers.tick(2700)
   }
-  assert.equal(d.winner,0)
-  assert.equal(d.players[1].inventory.heal,false)
+  assert.equal(d.winner, 0)
+  assert.equal(d.players[1].inventory.heal, false)
 })
