@@ -4,10 +4,10 @@
 
 1. Push this project to a GitHub repository.
 2. In Vercel, choose **Add New → Project**, import that GitHub repository, and select **Deploy**.
-3. Vercel reads `vercel.json`: it runs `npm run build`, serves the Vite output from `dist`, and exposes the Socket.IO function at `/api/socket-io`.
+3. In **Project Settings → Environment Variables**, add `VITE_SOCKET_PATH` with the value `/api/socket-io/socket.io` for Production and Preview. Vercel reads `vercel.json`: it runs `npm run build`, serves the Vite output from `dist`, and exposes the Socket.IO function at `/api/socket-io`.
 4. Open the deployment URL. The frontend connects to `/api/socket-io/socket.io` over WebSocket. Local development still uses the existing Express/Vite server.
 
-There are no environment variables to add for the current code.
+The path variable matters: Vercel mounts the function beneath `/api/socket-io`, while the Socket.IO server inside the function uses its normal `/socket.io` path.
 
 ## Multiplayer limitation to know before inviting a friend
 
