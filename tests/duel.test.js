@@ -1,13 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Duel, player } from '../server/duel.js'
-import { questions, createDeck, mathCity, computerCity } from '../server/questions.js'
+import { questions, createDeck, mathCity, computerCity, puzzleCity } from '../server/questions.js'
 import { mathQuestions } from '../server/mathematics.js'
 import { computerQuestions } from '../server/computing.js'
+import { puzzleQuestions, typedMatch } from '../server/puzzles.js'
 
 const cityOf = new Map([
   [mathQuestions, mathCity],
   [computerQuestions, computerCity],
+  [puzzleQuestions, puzzleCity],
 ])
 
 function coversEveryRow(source) {
@@ -63,8 +65,48 @@ test('Cipherhold draws only its own computer science deck', () => {
   duel.stop()
 })
 
+test('Enigmara asks typed riddles that ignore case, spacing and punctuation', () => {
+  const draw = createDeck(puzzleCity)
+  const prompts = new Set()
+  for (let n = 0; n < puzzleQuestions.length; n++) {
+    const q = draw()
+    prompts.add(q.prompt)
+    assert.equal(q.options, undefined)
+    assert.equal(typeof q.answer, 'string')
+    assert.ok(q.accept.length)
+  }
+  assert.equal(prompts.size, puzzleQuestions.length)
+  const others = [...questions, ...mathQuestions, ...computerQuestions].map((r) => r.prompt)
+  assert.equal(puzzleQuestions.filter((q) => others.includes(q.prompt)).length, 0)
+
+  const riddle = puzzleQuestions.find((q) => q.answer === 'keyboard')
+  for (const typed of ['keyboard', 'KEYBOARD', 'KeyBoard', '  keyboard  ', 'keyboard!', 'a keyboard'])
+    assert.ok(typedMatch(riddle, typed), typed)
+  for (const typed of ['keybord', 'kb', '', '   ']) assert.equal(typedMatch(riddle, typed), false, typed)
+})
+
+test('typed rounds grade the text and reject option indexes', () => {
+  const duel = new Duel('ABCDEF', player('A'), () => {}, undefined, puzzleCity)
+  duel.players.push(player('B'))
+  duel.players.forEach((p) => {
+    p.socket = {}
+  })
+  duel.enter('question')
+  assert.equal(duel.typed, true)
+  assert.equal(duel.view(0).question.options, null)
+  duel.answer(0, duel.id, 0)
+  assert.equal(duel.players[0].pick, null)
+  duel.answer(0, duel.id, undefined, 'definitely wrong')
+  assert.equal(duel.phase, 'question')
+  duel.answer(1, duel.id, undefined, '  ' + duel.questions[1].answer.toUpperCase() + ' ')
+  assert.equal(duel.attacker, 1)
+  assert.equal(duel.view(0).question.answer, duel.questions[0].answer)
+  duel.stop()
+})
+
 test('another city keeps the mixed general deck', () => {
-  const duel = new Duel('ABCDEF', player('A'), () => {}, undefined, mathCity + 1)
+  // Tidehaven is region 0, which has no themed deck of its own.
+  const duel = new Duel('ABCDEF', player('A'), () => {}, undefined, 0)
   duel.players.push(player('B'))
   duel.enter('question')
   assert.ok(questions.some((q) => q.prompt === duel.question.prompt))
@@ -74,6 +116,10 @@ test('another city keeps the mixed general deck', () => {
   )
   assert.equal(
     computerQuestions.some((q) => q.prompt === duel.question.prompt),
+    false
+  )
+  assert.equal(
+    puzzleQuestions.some((q) => q.prompt === duel.question.prompt),
     false
   )
   duel.stop()

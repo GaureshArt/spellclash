@@ -1,5 +1,6 @@
 import { mathQuestions } from './mathematics.js'
 import { computerQuestions } from './computing.js'
+import { puzzleQuestions, typedMatch } from './puzzles.js'
 
 // Each row contains the prompt, correct answer, then three distractors.
 // The deck and the order of the choices are shuffled independently.
@@ -148,9 +149,12 @@ export const questions = rows(bank)
 // matching deck; everywhere else uses the mixed bank above.
 export const mathCity = 2
 export const computerCity = 1
+// Enigmara asks riddles that players type instead of choosing an option.
+export const puzzleCity = 3
 const decks = new Map([
   [mathCity, mathQuestions],
   [computerCity, computerQuestions],
+  [puzzleCity, puzzleQuestions],
 ])
 
 function shuffle(items) {
@@ -162,16 +166,23 @@ function shuffle(items) {
   return copy
 }
 
+export const isTyped = (city) => city === puzzleCity
+
 export function createDeck(city) {
   const source = decks.get(city) ?? questions
+  const typed = isTyped(city)
   let deck = []
   return () => {
     if (!deck.length) deck = shuffle(source)
-    const { category, prompt, choices } = deck.pop()
+    const row = deck.pop()
+    if (typed) return { category: row.category, prompt: row.prompt, answer: row.answer, accept: row.accept }
+    const { category, prompt, choices } = row
     const options = shuffle(choices)
     return { category, prompt, options, correct: options.indexOf(choices[0]) }
   }
 }
+
+export { typedMatch }
 
 export function riddle() {
   const a = 13 + Math.floor(Math.random() * 15),
