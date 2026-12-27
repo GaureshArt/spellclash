@@ -1,4 +1,5 @@
 import { mathQuestions } from './mathematics.js'
+import { computerQuestions } from './computing.js'
 
 // Each row contains the prompt, correct answer, then three distractors.
 // The deck and the order of the choices are shuffled independently.
@@ -143,8 +144,14 @@ const rows = (categories) =>
   )
 
 export const questions = rows(bank)
-// Axiomoria's index in shared/map.js. Only duels fought there use its deck.
+// City indexes in shared/map.js. Duels fought in these cities draw only on the
+// matching deck; everywhere else uses the mixed bank above.
 export const mathCity = 2
+export const computerCity = 1
+const decks = new Map([
+  [mathCity, mathQuestions],
+  [computerCity, computerQuestions],
+])
 
 function shuffle(items) {
   const copy = [...items]
@@ -156,7 +163,7 @@ function shuffle(items) {
 }
 
 export function createDeck(city) {
-  const source = city === mathCity ? mathQuestions : questions
+  const source = decks.get(city) ?? questions
   let deck = []
   return () => {
     if (!deck.length) deck = shuffle(source)

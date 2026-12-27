@@ -1,11 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Duel, player } from '../server/duel.js'
-import { questions, createDeck, mathCity } from '../server/questions.js'
+import { questions, createDeck, mathCity, computerCity } from '../server/questions.js'
 import { mathQuestions } from '../server/mathematics.js'
+import { computerQuestions } from '../server/computing.js'
+
+const cityOf = new Map([
+  [mathQuestions, mathCity],
+  [computerQuestions, computerCity],
+])
 
 function coversEveryRow(source) {
-  const draw = createDeck(source === mathQuestions ? mathCity : undefined)
+  const draw = createDeck(cityOf.get(source))
   const prompts = new Set()
   for (let n = 0; n < source.length; n++) {
     const q = draw()
@@ -42,6 +48,21 @@ test('Axiomoria draws only its own mathematics deck', () => {
   duel.stop()
 })
 
+test('Cipherhold draws only its own computer science deck', () => {
+  coversEveryRow(computerQuestions)
+  assert.deepEqual(
+    [...new Set(computerQuestions.map((q) => q.category))],
+    ['Code & algorithms', 'Data & memory', 'Networks & the web', 'Hardware & systems']
+  )
+  const others = [...questions, ...mathQuestions].map((q) => q.prompt)
+  assert.equal(computerQuestions.filter((q) => others.includes(q.prompt)).length, 0)
+  const duel = new Duel('ABCDEF', player('A'), () => {}, undefined, computerCity)
+  duel.players.push(player('B'))
+  duel.enter('question')
+  assert.ok(computerQuestions.some((q) => q.prompt === duel.question.prompt))
+  duel.stop()
+})
+
 test('another city keeps the mixed general deck', () => {
   const duel = new Duel('ABCDEF', player('A'), () => {}, undefined, mathCity + 1)
   duel.players.push(player('B'))
@@ -49,6 +70,10 @@ test('another city keeps the mixed general deck', () => {
   assert.ok(questions.some((q) => q.prompt === duel.question.prompt))
   assert.equal(
     mathQuestions.some((q) => q.prompt === duel.question.prompt),
+    false
+  )
+  assert.equal(
+    computerQuestions.some((q) => q.prompt === duel.question.prompt),
     false
   )
   duel.stop()
