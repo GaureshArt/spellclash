@@ -163,6 +163,42 @@ function hud() {
     '</div>'
   )
 }
+function typedField(q, reveal, locked, chosen) {
+  const shown = typeof chosen === 'string' ? chosen : ''
+  return (
+    '<form class="riddle" data-riddle>' +
+    '<input id="riddle" name="riddle" autocomplete="off" autocapitalize="off"' +
+    ' spellcheck="false" maxlength="64" placeholder="Type your answer…"' +
+    (locked || reveal ? ' disabled value="' + esc(shown) + '"' : '') +
+    '>' +
+    '<button class="btn gold" type="submit"' +
+    (locked || reveal ? ' disabled' : '') +
+    '>' +
+    icon('check') +
+    'Cast' +
+    '</button>' +
+    '</form>' +
+    (reveal ? '<p class="riddle-answer">Answer: <b>' + esc(q.answer || '') + '</b></p>' : '')
+  )
+}
+function submitRiddle(form) {
+  const input = form.querySelector('#riddle')
+  const text = input.value.trim()
+  if (!text) return input.focus()
+  if (
+    game?.phase !== 'question' ||
+    game.paused ||
+    !socket.connected ||
+    game.players[game.me].pick !== null ||
+    modal.open
+  )
+    return
+  input.disabled = true
+  const cast = form.querySelector('button')
+  if (cast) cast.disabled = true
+  play('click')
+  socket.emit('answer', { text, id: game.id })
+}
 function fight() {
   const { me, phase, round, players, attacker, question: q } = game
   if (phase === 'countdown') return hud() + '<div class="count"><span>Get ready</span><strong></strong></div>'
@@ -177,26 +213,29 @@ function fight() {
       : attacker === me
         ? 'You cast a spell!'
         : 'Opponent strikes!'
-  const answers = q.options
-    .map((answer, i) => {
-      if (answer === null)
-        return '<button class="answer hidden-pick" data-pick="' + i + '" disabled>Hidden by mist</button>'
-      const state = reveal && i === q.correct ? 'right' : chosen === i ? 'wrong' : ''
-      return (
-        '<button data-pick="' +
-        i +
-        '" class="answer ' +
-        state +
-        '" ' +
-        (locked || reveal ? 'disabled' : '') +
-        '><kbd>' +
-        (state ? icon(state === 'right' ? 'check' : 'close') : i + 1) +
-        '</kbd>' +
-        esc(answer) +
-        '</button>'
-      )
-    })
-    .join('')
+  const typed = !!q.typed
+  const answers = typed
+    ? typedField(q, reveal, locked, chosen)
+    : q.options
+        .map((answer, i) => {
+          if (answer === null)
+            return '<button class="answer hidden-pick" data-pick="' + i + '" disabled>Hidden by mist</button>'
+          const state = reveal && i === q.correct ? 'right' : chosen === i ? 'wrong' : ''
+          return (
+            '<button data-pick="' +
+            i +
+            '" class="answer ' +
+            state +
+            '" ' +
+            (locked || reveal ? 'disabled' : '') +
+            '><kbd>' +
+            (state ? icon(state === 'right' ? 'check' : 'close') : i + 1) +
+            '</kbd>' +
+            esc(answer) +
+            '</button>'
+          )
+        })
+        .join('')
   return (
     hud() +
     panel(
@@ -216,7 +255,9 @@ function fight() {
             : feedback
           : locked
             ? 'Miss! Waiting for opponent…'
-            : 'Choose an answer') +
+            : typed
+              ? 'Type your answer'
+              : 'Choose an answer') +
         '</div>',
       'quiz'
     )
@@ -269,6 +310,11 @@ function render(entering = true) {
   app.className = game?.phase || 'home'
   world.setState(!!fighting, game?.winner ?? null, rivals[game?.rival]?.palette)
   app.innerHTML = !game ? home() : game.phase === 'over' ? finish() : fight()
+  if (game?.phase === 'question' && game.question?.typed) {
+    const field = $('#riddle')
+    // Keep focus across re-renders so a typed answer is never interrupted.
+    if (field && !field.disabled && !field.value) field.focus({ preventScroll: true })
+  }
   if (!entering) app.classList.add('still')
   if (game && (!socket.connected || game.paused)) {
     app.insertAdjacentHTML(
@@ -439,6 +485,12 @@ async function copy(value, label) {
   }
 }
 
+document.addEventListener('submit', (e) => {
+  const form = e.target.closest('[data-riddle]')
+  if (!form) return
+  e.preventDefault()
+  submitRiddle(form)
+})
 document.addEventListener('input', (e) => {
   if (e.target.id === 'name') name = e.target.value
   if (e.target.id === 'code') code = e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
@@ -536,6 +588,14 @@ document.addEventListener('click', (e) => {
 })
 document.addEventListener('keydown', (e) => {
   if (modal.open || e.repeat || realm.active) return
+  // The riddle field owns its keys, including Enter and the digits.
+  if (e.target.id === 'riddle') {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      submitRiddle(e.target.closest('[data-riddle]'))
+    }
+    return
+  }
   if (e.key === 'Enter' && e.target.matches('input'))
     $('[data-action="' + (joining ? 'enter' : 'public') + '"]').click()
   if (e.key === 'Escape' && joining && !game && !realm.active) $('[data-action=back]').click()

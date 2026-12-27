@@ -273,7 +273,9 @@ export function attachRooms(io, timing, grace = 25000) {
       if (distance(sender, target) <= reach && available(sender) && available(target)) begin(sender, target)
     })
     socket.on('ready', () => p?.duel?.ready(p.duel.players.indexOf(p)))
-    socket.on('answer', (data) => p?.duel?.answer(p.duel.players.indexOf(p), data?.id, data?.option))
+    socket.on('answer', (data) =>
+      p?.duel?.answer(p.duel.players.indexOf(p), data?.id, data?.option, data?.text)
+    )
     socket.on('return', () => {
       if (p?.duel && p.realm.code !== 'practice') end(p.duel, 'Opponent returned to the world', p)
     })

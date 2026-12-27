@@ -1,5 +1,5 @@
 import { rivals } from '../shared/encounters.js'
-import { createDeck, riddle } from './questions.js'
+import { createDeck, isTyped, riddle, typedMatch } from './questions.js'
 
 export const durations = { countdown: 3000, question: 30000, result: 2700 }
 
@@ -50,8 +50,11 @@ export class Duel {
         ? {
             prompt,
             category,
-            options: masked ? options.map((x, i) => (i % 2 === 0 ? null : x)) : options,
+            typed: !!this.typed,
+            options: this.typed ? null : masked ? options.map((x, i) => (i % 2 === 0 ? null : x)) : options,
             correct: revealed ? correct : undefined,
+            // A typed riddle reveals its accepted answer once the round ends.
+            answer: revealed && this.typed ? this.questions[me].answer : undefined,
           }
         : null,
       attacker: revealed ? this.attacker : null,
@@ -76,6 +79,7 @@ export class Duel {
     if (phase === 'question') {
       this.round++
       this.question = this.draw()
+      this.typed = this.question.options === undefined
       this.questions = [this.question, this.question]
       this.fog = [false, false]
       this.healed = false
@@ -124,22 +128,35 @@ export class Duel {
     }
     if (this.phase === 'question' && this.players[1].bot && this.players[1].pick === null) {
       this.botTimer = setTimeout(() => {
-        const offset =
-          Math.random() < (rivals[this.players[1].rival]?.accuracy ?? 0.75)
-            ? 0
-            : 1 + Math.floor(Math.random() * 3)
+        const hit = Math.random() < (rivals[this.players[1].rival]?.accuracy ?? 0.75)
+        if (this.typed) {
+          const answer = this.questions[1].answer
+          this.answer(1, this.id, undefined, hit ? answer : answer + 'x')
+          return
+        }
+        const offset = hit ? 0 : 1 + Math.floor(Math.random() * 3)
         this.answer(1, this.id, (this.questions[1].correct + offset) % 4)
       }, this.botDelay)
     }
   }
 
-  answer(index, id, option) {
+  answer(index, id, option, text) {
     if (this.paused || this.phase !== 'question' || id !== this.id || Date.now() >= this.deadline) return
     const p = this.players[index]
-    if (p.pick !== null || !Number.isInteger(option) || option < 0 || option > 3) return
-    if (this.fog[index] && option % 2 === 0) return
-    p.pick = option
-    if (option === this.questions[index].correct) this.resolve(index)
+    if (p.pick !== null) return
+    let correct
+    if (this.typed) {
+      const guess = typeof text === 'string' ? text.slice(0, 64) : ''
+      if (!guess.trim()) return
+      p.pick = guess
+      correct = typedMatch(this.questions[index], guess)
+    } else {
+      if (!Number.isInteger(option) || option < 0 || option > 3) return
+      if (this.fog[index] && option % 2 === 0) return
+      p.pick = option
+      correct = option === this.questions[index].correct
+    }
+    if (correct) this.resolve(index)
     else if (this.players.every((p) => p.pick !== null)) this.resolve(null)
     else this.publish()
   }
