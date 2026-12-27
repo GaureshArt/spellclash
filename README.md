@@ -17,7 +17,7 @@ Open [localhost on port 3000](http://localhost:3000). For development, use `npm 
 ## Play together
 
 1. Choose a name. **Enter World** opens the public realm for up to 40 players on the server. **Create Party** makes a private world for two.
-2. Choose Highkeep or Neon City. In a party, click the six-character code to copy an invite link. The other player can follow the link or select **Join Party** and type the code.
+2. Choose Cipherhold or Axiomoria. In a party, click the six-character code to copy an invite link. The other player can follow the link or select **Join Party** and type the code.
 3. Choose the same city for an immediate meeting, or use **Map** to find the other player. Gold marks your position. White marks other players. The nearest available opponent's distance and direction appear below the scene.
 4. Approach within 95 world units and select **Duel**. The other player has 15 seconds to accept. Both characters stay still during the offer.
 5. Each player starts with five hearts. Both get one attempt in 30 seconds. The first correct answer received by the server deals one damage. A wrong answer locks you out for the round. If both miss, neither takes damage. Win by reducing the opponent to zero HP.
@@ -45,7 +45,7 @@ Look for speech bubbles to talk to Pip, the town guide, or Jun, the stable keepe
 
 ## Places and items
 
-The fixed map connects Tidehaven, Highkeep, Neon City, Frostpeak, Sunfields, Elderwood, Veil Ruins and Ember Hills. Walking, running and flying are free. Plane travel costs three gems. Walk up to a striped market stall to open the shop. Close it and walk away before approaching again. You can also use **Shop** or tap the stall directly. Exchange 15 gold for three gems and buy items.
+The fixed map connects Tidehaven, Cipherhold, Axiomoria, Frostpeak, Sunfields, Elderwood, Veil Ruins and Ember Hills. Walking, running and flying are free. Plane travel costs three gems. Walk up to a striped market stall to open the shop. Close it and walk away before approaching again. You can also use **Shop** or tap the stall directly. Exchange 15 gold for three gems and buy items.
 
 - Start with five gems and 30 gold. Each purple pickup grants one gem and two gold once per player. Completing a human duel awards both players five gold and the winner two gems.
 - A horse costs four gems and stays with you for the session. A life potion costs two gems and restores one heart when you drop to one HP.

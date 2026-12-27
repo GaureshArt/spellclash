@@ -1,7 +1,7 @@
 // A single fixed world definition for physics, pickups, atlas and scenery.
 export const cities = [
   { name: 'Tidehaven', x: 348, y: 770, landmark: 'Harbor Gate' },
-  { name: 'Highkeep', x: 1840, y: 830, landmark: 'Crown Fort' },
+  { name: 'Cipherhold', x: 1840, y: 830, landmark: 'Logic Gate' },
   { name: 'Axiomoria', x: 3180, y: 770, landmark: 'Sum Spire' },
   { name: 'Frostpeak', x: 4500, y: 690, landmark: 'Ice Shrine' },
   { name: 'Sunfields', x: 660, y: 2400, landmark: 'Old Mill' },
