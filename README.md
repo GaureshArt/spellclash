@@ -45,7 +45,7 @@ Look for speech bubbles to talk to Pip, the town guide, or Jun, the stable keepe
 
 ## Places and items
 
-The fixed map connects Tidehaven, Cipherhold, Axiomoria, Frostpeak, Sunfields, Elderwood, Veil Ruins and Ember Hills. Walking, running and flying are free. Plane travel costs three gems. Walk up to a striped market stall to open the shop. Close it and walk away before approaching again. You can also use **Shop** or tap the stall directly. Exchange 15 gold for three gems and buy items.
+The fixed map connects Tidehaven, Cipherhold, Axiomoria, Enigmara, Sunfields, Elderwood, Veil Ruins and Ember Hills. Walking, running and flying are free. Plane travel costs three gems. Walk up to a striped market stall to open the shop. Close it and walk away before approaching again. You can also use **Shop** or tap the stall directly. Exchange 15 gold for three gems and buy items.
 
 - Start with five gems and 30 gold. Each purple pickup grants one gem and two gold once per player. Completing a human duel awards both players five gold and the winner two gems.
 - A horse costs four gems and stays with you for the session. A life potion costs two gems and restores one heart when you drop to one HP.
