@@ -8,11 +8,11 @@ export function player(name, bot = false) {
 }
 
 export class Duel {
-  constructor(code, host, publish, timing = durations) {
+  constructor(code, host, publish, timing = durations, city) {
     this.code = code
     this.players = [host]
     this.publish = publish
-    this.draw = createDeck()
+    this.draw = createDeck(city)
     this.timing = timing
     this.phase = 'lobby'
     this.round = 0

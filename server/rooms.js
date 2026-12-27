@@ -3,7 +3,7 @@ import { wifiHost } from './invite.js'
 import { purchase } from '../shared/shop.js'
 import { randomInt } from 'node:crypto'
 import { Duel, player } from './duel.js'
-import { cities, advance, reach, distance, fare, gems } from '../shared/map.js'
+import { cities, advance, reach, distance, fare, gems, region } from '../shared/map.js'
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const code = () => Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('')
@@ -89,7 +89,9 @@ export function attachRooms(io, timing, grace = 25000) {
         }
         duel.players.forEach((p, i) => p.socket?.emit('state', duel.view(i)))
       },
-      timing
+      timing,
+      // Duels fought in Axiomoria draw on its mathematics deck.
+      region(a.x, a.y)
     )
     duel.players.push(b)
     for (const p of duel.players) {

@@ -1,3 +1,5 @@
+import { mathQuestions } from './mathematics.js'
+
 // Each row contains the prompt, correct answer, then three distractors.
 // The deck and the order of the choices are shuffled independently.
 const bank = {
@@ -129,15 +131,20 @@ What is the currency of Japan?|Yen|Won|Yuan|Baht
 In Norse myth, who wields the hammer Mjölnir?|Thor|Loki|Odin|Freyr`,
 }
 
-export const questions = Object.entries(bank).flatMap(([category, rows]) =>
-  rows
-    .trim()
-    .split('\n')
-    .map((row) => {
-      const [prompt, ...choices] = row.split('|')
-      return { category, prompt, choices }
-    })
-)
+const rows = (categories) =>
+  Object.entries(categories).flatMap(([category, list]) =>
+    list
+      .trim()
+      .split('\n')
+      .map((row) => {
+        const [prompt, ...choices] = row.split('|')
+        return { category, prompt, choices }
+      })
+  )
+
+export const questions = rows(bank)
+// Axiomoria's index in shared/map.js. Only duels fought there use its deck.
+export const mathCity = 2
 
 function shuffle(items) {
   const copy = [...items]
@@ -148,10 +155,11 @@ function shuffle(items) {
   return copy
 }
 
-export function createDeck() {
+export function createDeck(city) {
+  const source = city === mathCity ? mathQuestions : questions
   let deck = []
   return () => {
-    if (!deck.length) deck = shuffle(questions)
+    if (!deck.length) deck = shuffle(source)
     const { category, prompt, choices } = deck.pop()
     const options = shuffle(choices)
     return { category, prompt, options, correct: options.indexOf(choices[0]) }

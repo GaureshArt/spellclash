@@ -1,18 +1,57 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Duel, player } from '../server/duel.js'
-import { questions, createDeck } from '../server/questions.js'
+import { questions, createDeck, mathCity } from '../server/questions.js'
+import { mathQuestions } from '../server/mathematics.js'
 
-test('a full deck gives unique prompts and four distinct answers', () => {
-  const draw = createDeck()
+function coversEveryRow(source) {
+  const draw = createDeck(source === mathQuestions ? mathCity : undefined)
   const prompts = new Set()
-  for (let n = 0; n < questions.length; n++) {
+  for (let n = 0; n < source.length; n++) {
     const q = draw()
     prompts.add(q.prompt)
     assert.equal(new Set(q.options).size, 4)
-    assert.equal(q.options[q.correct], questions.find((row) => row.prompt === q.prompt).choices[0])
+    assert.equal(q.options[q.correct], source.find((row) => row.prompt === q.prompt).choices[0])
   }
-  assert.equal(prompts.size, questions.length)
+  assert.equal(prompts.size, source.length)
+}
+
+test('a full deck gives unique prompts and four distinct answers', () => {
+  coversEveryRow(questions)
+})
+
+test('Axiomoria draws only its own mathematics deck', () => {
+  coversEveryRow(mathQuestions)
+  assert.deepEqual(
+    [...new Set(mathQuestions.map((q) => q.category))],
+    [
+      'Mental arithmetic',
+      'Fractions',
+      'Percentages',
+      'Geometry & shapes',
+      'Patterns & sequences',
+      'Logic & riddles',
+    ]
+  )
+  const general = new Set(questions.map((q) => q.prompt))
+  assert.equal(mathQuestions.filter((q) => general.has(q.prompt)).length, 0)
+  const duel = new Duel('ABCDEF', player('A'), () => {}, undefined, mathCity)
+  duel.players.push(player('B'))
+  duel.enter('question')
+  assert.ok(mathQuestions.some((q) => q.prompt === duel.question.prompt))
+  duel.stop()
+})
+
+test('another city keeps the mixed general deck', () => {
+  const duel = new Duel('ABCDEF', player('A'), () => {}, undefined, mathCity + 1)
+  duel.players.push(player('B'))
+  duel.enter('question')
+  assert.ok(questions.some((q) => q.prompt === duel.question.prompt))
+  assert.equal(
+    mathQuestions.some((q) => q.prompt === duel.question.prompt),
+    false
+  )
+  duel.stop()
 })
 
 function match(t) {
