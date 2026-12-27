@@ -2,7 +2,7 @@
 export const cities = [
   { name: 'Tidehaven', x: 348, y: 770, landmark: 'Harbor Gate' },
   { name: 'Highkeep', x: 1840, y: 830, landmark: 'Crown Fort' },
-  { name: 'Neon City', x: 3180, y: 770, landmark: 'Pulse Tower' },
+  { name: 'Axiomoria', x: 3180, y: 770, landmark: 'Sum Spire' },
   { name: 'Frostpeak', x: 4500, y: 690, landmark: 'Ice Shrine' },
   { name: 'Sunfields', x: 660, y: 2400, landmark: 'Old Mill' },
   { name: 'Elderwood', x: 1960, y: 2250, landmark: 'Sylvan Tree' },

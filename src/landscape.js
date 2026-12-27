@@ -135,6 +135,97 @@ function tower(color, h) {
   })
 }
 
+// Axiomoria's arithmetic blocks. Each monument carves one operator into a
+// floating slab so the town reads as a street of sums from any angle.
+const ops = {
+  plus: ['00110', '00110', '11111', '11111', '00110', '00110'],
+  minus: ['00000', '00000', '11111', '11111', '00000', '00000'],
+  times: ['10001', '01010', '00100', '00100', '01010', '10001'],
+  divide: ['00100', '00100', '00000', '11111', '00100', '00100'],
+}
+function numeral(symbol, tone) {
+  const rows = ops[symbol]
+  const lit = [0xffe066, 0x7ff6ff, 0xff9ce0, 0x9dff8a][tone]
+  return sprite(
+    106,
+    130,
+    (b) => {
+      b(0, 0, 0, 26, 7, 22, 0x1b1c3e)
+      b(0, 5, 0, 22, 2, 19, lit)
+      b(0, 7, 0, 9, 34, 9, 0x3b3d78)
+      for (let i = 0; i < 9; i++) b(0, 9 + i * 4, 4, 9, 1, 1, i % 2 ? 0x7773c0 : lit)
+      for (let i = 0; i < 3; i++) b(-1, 12 + i * 9, 0, 12 - i * 3, 1, 10 - i * 2, 0x2a2b5c)
+      b(0, 40, 0, 34, 5, 26, 0x2a2b5c)
+      b(0, 43, 0, 34, 1, 26, lit)
+      for (const z of [-1, 1]) {
+        const s = z
+        for (let r = 0; r < rows.length; r++)
+          for (let c = 0; c < 5; c++)
+            if (rows[r][c] === '1') b(0, 50 + (rows.length - r) * 7, s * 9, 8, 7, 8, lit)
+      }
+      b(0, 50, 0, 6, 5, 22, 0x33356c)
+      for (let i = 0; i < 4; i++) b(0, 96 + i * 5, 0, 20 - i * 4, 2, 16 - i * 3, i % 2 ? lit : 0x7773c0)
+      b(0, 30, 0, 4, 10, 4, 0xffffff)
+    },
+    -0.3
+  )
+}
+function abacus() {
+  return sprite(116, 150, (b) => {
+    b(0, 0, 0, 52, 8, 40, 0x1b1c3e)
+    b(0, 0, 0, 46, 4, 34, 0xffe066)
+    for (const s of [-1, 1]) {
+      b(s * 21, 4, 0, 5, 96, 6, 0x3b3d78)
+      for (let i = 0; i < 6; i++) b(s * 21, 10 + i * 15, 3, 6, 2, 1, 0xffe066)
+    }
+    for (let r = 0; r < 6; r++) {
+      b(0, 14 + r * 15, 0, 44, 2, 20, 0x5c5ca6)
+      const beads = 2 + (r % 3)
+      for (let i = 0; i < beads; i++)
+        b(-16 + i * 11 + (r % 2) * 4, 16 + r * 15, 0, 8, 9, 14, [0xffe066, 0x7ff6ff, 0xff9ce0][r % 3])
+      for (let i = 0; i < beads; i++) b(-16 + i * 11 + (r % 2) * 4, 16 + r * 15, 7, 8, 9, 1, 0x1b1c3e)
+    }
+    b(0, 100, 0, 56, 5, 44, 0x2a2b5c)
+    b(0, 103, 0, 56, 1, 44, 0xffe066)
+    for (const s of [-1, 1]) b(s * 18, 4, 0, 6, 96, 42, 0x2a2b5c)
+  })
+}
+function fractionArch() {
+  return sprite(108, 142, (b) => {
+    for (const s of [-1, 1]) {
+      b(s * 17, 0, 0, 9, 60, 30, 0x2a2b5c)
+      b(s * 17, 4, 0, 9, 2, 30, 0x7ff6ff)
+      b(s * 17, 54, 0, 11, 4, 32, 0x7773c0)
+      b(s * 17, 58, 0, 13, 3, 34, 0x1b1c3e)
+    }
+    // numerator
+    b(-3, 44, -8, 16, 5, 16, 0xff9ce0)
+    b(-3, 49, -8, 4, 11, 16, 0xff9ce0)
+    // vinculum
+    b(0, 62, -8, 46, 4, 16, 0xffe066)
+    b(0, 62, 7, 46, 4, 1, 0x1b1c3e)
+    // denominator
+    b(-3, 68, -8, 16, 5, 16, 0x7ff6ff)
+    for (let i = 0; i < 5; i++) b(-3, 72 + i * 5, -8, i % 2 ? 16 : 12, 2, 16, 0x7ff6ff)
+    b(-3, 92, -8, 16, 5, 16, 0x7ff6ff)
+    for (let i = 0; i < 4; i++) b(0, 88 + i * 5, 0, 34 - i * 7, 5, 24 - i * 4, i % 2 ? 0xff9ce0 : 0x33356c)
+  })
+}
+function cubeStack() {
+  return sprite(110, 148, (b) => {
+    for (let i = 0; i < 3; i++) b(0, i * 9, 0, 62 - i * 7, 9, 48 - i * 6, i % 2 ? 0x3b3d78 : 0x2a2b5c)
+    b(0, 26, 0, 66, 4, 52, 0xffe066)
+    const unit = 13
+    for (let r = 0; r < 3; r++)
+      for (let c = 0; c < 3 - r; c++)
+        for (let z = 0; z < 1; z++) {
+          const x = (c - (2 - r) / 2) * unit
+          b(x, 30 + r * unit, 0, unit - 1, unit - 1, 30 - r * 5, (r + c) % 2 ? 0x7ff6ff : 0x33356c)
+          b(x, 30 + r * unit + unit - 4, 0, unit - 1, 3, 30 - r * 5, 0xffe066)
+        }
+    for (const s of [-1, 1]) b(s * 26, 30, 0, 3, 4, 4, 0xff9ce0)
+  })
+}
 function shrine(gem) {
   return sprite(172, 155, (b) => {
     for (let i = 0; i < 4; i++) b(0, i * 4, 0, 114 - 8 * i, 4, 49 - i * 6, i % 2 ? 0x4c467b : 0x8278ad)
@@ -199,6 +290,7 @@ export function buildMap() {
   const trees = [tree(0), tree(1), tree(2)]
   const homes = [cottage(0xe14c33), cottage(0x3072b6), cottage(0x844499)]
   const blocks = [tower(0x52fff9, 84), tower(0xf658d8, 110), tower(0x8f74ff, 58)]
+  const sums = [numeral('plus', 0), numeral('minus', 1), numeral('times', 2), numeral('divide', 3)]
   const ridge = [0x82b644, 0xe5feff, 0xf4832e].map((color, n) =>
     sprite(128, 120, (b) => {
       for (let i = 0; i < 7; i++) {
@@ -243,9 +335,31 @@ export function buildMap() {
           : terrain[area][Math.min(3, Math.max(0, Math.round(1.5 + hue * 0.7 + rand() - 0.5)))]
       ctx.fillRect(x, y, 10, 10)
       if (area === 2) {
+        // Axiomoria's floor is a counting lattice: fine grid, arithmetic glyphs.
         ctx.fillStyle = '#545596'
         if (x % 60 < 10) ctx.fillRect(x, y, 2, 10)
         if (y % 60 === 0) ctx.fillRect(x, y, 10, 2)
+        if (x % 384 < 10 && y % 384 < 10) {
+          ctx.fillStyle = '#ffe066'
+          ctx.fillRect(x, y, 10, 10)
+          ctx.fillStyle = '#25265a'
+          ctx.fillRect(x + 4, y + 2, 2, 6)
+          ctx.fillRect(x + 2, y + 4, 6, 2)
+        } else if (rand() < 0.22) {
+          const symbol = pick(['+', '−', '×', '÷', '=', '2', '3', '7'])
+          ctx.fillStyle = rand() < 0.5 ? '#8d8cf0' : '#4b4b96'
+          const cx = x + 4,
+            cy = y + 4
+          ctx.fillRect(cx, cy, 2, 2)
+          if (symbol === '+') ctx.fillRect(cx + 2, cy - 2, 2, 6)
+          if (symbol === '−') ctx.fillRect(cx + 2, cy, 6, 2)
+          if (symbol === '×') ctx.fillRect(cx + 2, cy + 2, 2, 2)
+          if (symbol === '÷') ctx.fillRect(cx + 3, cy + 4, 4, 2)
+          if (symbol === '=') ctx.fillRect(cx + 2, cy + 1, 5, 1)
+          if (symbol === '2') ctx.fillRect(cx + 1, cy + 1, 3, 3)
+          if (symbol === '3') ctx.fillRect(cx + 1, cy + 2, 2, 3)
+          if (symbol === '7') ctx.fillRect(cx + 2, cy, 4, 4)
+        }
       } else if (rand() < 0.3) {
         ctx.fillStyle = terrain[area][rand() < 0.5 ? 3 : 0]
         ctx.fillRect(x + 2, y + 2, 2, 4)
@@ -373,13 +487,14 @@ export function buildMap() {
   const landmarks = [
     gate(false),
     gate(true),
-    tower(0x4bfefe, 104),
+    numeral('plus', 0),
     shrine(0x15f6ff),
     mill(),
     tree(0),
     shrine(0xd251ff),
     shrine(0xff4b23),
   ]
+  // Little operator courtyards replace the plain city blocks around Axiomoria.
   cities.forEach(({ x, y }, i) => {
     ctx.fillStyle = paths[i]
     ctx.fillRect(x - 136, y - 82, 272, 166)
@@ -388,9 +503,13 @@ export function buildMap() {
       ctx.fillRect(x - 130 + Math.floor(rand() * 130) * 2, y - 80 + Math.floor(rand() * 80) * 2, 6, 4)
     }
     if (i === 2) {
+      // Glass equation walls frame the plaza while blocks keep the tower skyline.
       for (const s of [-1, 1]) {
         ctx.fillStyle = '#6ffffb'
         ctx.fillRect(x + s * 118, y - 80, 4, 160)
+        ctx.fillStyle = '#ffe066'
+        ctx.fillRect(x + s * 118, y - 80, 4, 4)
+        ctx.fillRect(x + s * 118, y + 76, 4, 4)
         for (let j = 0; j < 4; j++) add(blocks[j % 3], x + s * (80 + j * 69), y - 85)
       }
     }
@@ -423,12 +542,20 @@ export function buildMap() {
     add(stone, x + 98, y + 102)
     add(bush, x + 110, y + 110)
     add(landmarks[i], x, y - 66)
+    if (i === 2) {
+      // Abacus and fraction arch bookend the plaza; counting blocks line the road.
+      add(abacus(), x - 232, y + 30)
+      add(fractionArch(), x + 236, y + 34)
+      add(cubeStack(), x - 196, y - 116)
+      add(cubeStack(), x + 198, y - 118)
+      for (let n = 0; n < 4; n++) add(sums[n], x - 120 + n * 80, y + 130)
+    }
     for (const s of [-1, 1]) {
       const edge = [trees[0], trees[1], crystal[0], crystal[0], wheat, trees[0], crystal[1], crystal[2]][i]
       if (i !== 2) add(i === 1 || i === 0 ? homes[i] : edge, x + s * 169, y - 86)
       add(i === 2 ? blocks[1] : i >= 5 ? edge : homes[i % 3], x + s * 177, y + 156)
       for (let n = -1; n <= 1; n++) add(edge, x + s * (128 + n * 30), y + 132 + rand() * 22)
-      add(edge, x + s * 119, y - 61)
+      add(i === 2 ? sums[s > 0 ? 1 : 3] : edge, x + s * 119, y - 61)
       add(lamp, x + s * 55, y - 55)
       add(lamp, x + s * 55, y + 73)
       add(lamp, x + s * 128, y - 13)

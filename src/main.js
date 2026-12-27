@@ -505,7 +505,7 @@ document.addEventListener('click', (e) => {
         modal.innerHTML = panel(
           '<h2>Choose your city</h2><p>Start together to duel right away, or meet up across the map.</p>' +
             button('highkeep', 'Highkeep', 'star') +
-            button('neon', 'Neon City', 'star', 'violet') +
+            button('neon', 'Axiomoria', 'star', 'violet') +
             button('dismiss', 'Back', 'back', 'plain')
         )
         modal.showModal()
