@@ -70,10 +70,10 @@ test('disconnect pauses the timer, timeout and double miss do no damage', (t) =>
   duel.updatePresence()
   duel.answer(0, duel.id, duel.question.correct)
   t.mock.timers.tick(15000)
-  assert.equal(duel.view(1).left, 5000)
+  assert.equal(duel.view(1).left, 20000)
   duel.players[1].socket = {}
   duel.updatePresence()
-  t.mock.timers.tick(5000)
+  t.mock.timers.tick(20000)
   assert.equal(duel.phase, 'result')
   t.mock.timers.tick(2700)
   const wrong = (duel.question.correct + 1) % 4

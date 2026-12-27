@@ -1,7 +1,7 @@
 import { rivals } from '../shared/encounters.js'
 import { createDeck, riddle } from './questions.js'
 
-export const durations = { countdown: 3000, question: 15000, result: 2700 }
+export const durations = { countdown: 3000, question: 30000, result: 2700 }
 
 export function player(name, bot = false) {
   return { name, bot, hp: 5, pick: null, inventory: {}, ready: bot, token: crypto.randomUUID(), socket: null }

@@ -411,7 +411,7 @@ function dialog(leaving) {
           '</p>' +
           button(game && game.code !== 'practice' ? 'return' : 'exit', 'Leave', 'back') +
           button('dismiss', 'Stay', '', 'plain')
-      : '<h2>How to play</h2><p>Enter the public world or share a private party code. Tap to move or use WASD. Get close to a mage to offer a duel. Tap a local with crossed swords to practice, or approach a striped stall to shop.</p><p>You each have <b>5 HP</b>. The first correct answer casts a spell and deals 1 damage.</p><p>Pick once per question in <b>15 seconds</b>. Tap an answer or press 1–4. If both miss, no damage.</p><p>Win 2 gems per duel. Fly free with F or spend gems on plane trips from the map.</p>' +
+      : '<h2>How to play</h2><p>Enter the public world or share a private party code. Tap to move or use WASD. Get close to a mage to offer a duel. Tap a local with crossed swords to practice, or approach a striped stall to shop.</p><p>You each have <b>5 HP</b>. The first correct answer casts a spell and deals 1 damage.</p><p>Pick once per question in <b>30 seconds</b>. Tap an answer or press 1–4. If both miss, no damage.</p><p>Win 2 gems per duel. Fly free with F or spend gems on plane trips from the map.</p>' +
           button('dismiss', 'Got It', 'check')
   )
   modal.showModal()

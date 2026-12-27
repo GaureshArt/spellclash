@@ -20,7 +20,7 @@ Open [localhost on port 3000](http://localhost:3000). For development, use `npm 
 2. Choose Highkeep or Neon City. In a party, click the six-character code to copy an invite link. The other player can follow the link or select **Join Party** and type the code.
 3. Choose the same city for an immediate meeting, or use **Map** to find the other player. Gold marks your position. White marks other players. The nearest available opponent's distance and direction appear below the scene.
 4. Approach within 95 world units and select **Duel**. The other player has 15 seconds to accept. Both characters stay still during the offer.
-5. Each player starts with five hearts. Both get one attempt in 15 seconds. The first correct answer received by the server deals one damage. A wrong answer locks you out for the round. If both miss, neither takes damage. Win by reducing the opponent to zero HP.
+5. Each player starts with five hearts. Both get one attempt in 30 seconds. The first correct answer received by the server deals one damage. A wrong answer locks you out for the round. If both miss, neither takes damage. Win by reducing the opponent to zero HP.
 6. Both players can agree to a rematch. Returning to the world ends the match for both and keeps their positions and remaining items.
 
 Use **Practice vs Bot** for a quick solo duel. Every town has three roaming rivals marked with crossed swords. Tap one to see a portrait and challenge them, even if another player is online. When you're alone, the nearby duel button or E picks the closest rival in range. Equipped items apply in world duels.
