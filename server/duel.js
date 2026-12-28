@@ -96,22 +96,13 @@ export class Duel {
       this.fog = [false, false]
       this.healed = false
       this.blackoutUntil = [0, 0]
-      this.players.forEach(({ inventory }, i) => {
+      this.players.forEach((_, i) => {
         if (this.queuedItems[i].fog) {
           this.queuedItems[i].fog = false
           this.blackoutUntil[1 - i] = Date.now() + 2000
         }
         if (this.queuedItems[i].curse) {
           this.queuedItems[i].curse = false
-          this.questions[1 - i] = harderQuestion(this.city)
-        }
-        // Consume legacy inventory bought by older builds as a one-round queue.
-        if (inventory.fog) {
-          inventory.fog = false
-          this.blackoutUntil[1 - i] = Date.now() + 2000
-        }
-        if (inventory.curse) {
-          inventory.curse = false
           this.questions[1 - i] = harderQuestion(this.city)
         }
       })
