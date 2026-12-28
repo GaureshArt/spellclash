@@ -197,3 +197,48 @@ export function riddle() {
     correct: choices.indexOf(value),
   }
 }
+
+function choiceQuestion(category, prompt, correct, distractors) {
+  const options = shuffle([correct, ...distractors])
+  return { category, prompt, options, correct: options.indexOf(correct) }
+}
+
+// Screw You keeps the city's subject deck: math, computing, typed riddles, or
+// the shared world deck each get a harder question in the same style.
+export function harderQuestion(city) {
+  if (city === mathCity) {
+    const a = 18 + Math.floor(Math.random() * 13)
+    const b = 7 + Math.floor(Math.random() * 6)
+    const c = 4 + Math.floor(Math.random() * 9)
+    const answer = a * b - c * 2
+    return choiceQuestion('Advanced arithmetic', `What is ${a} × ${b} − (${c} × 2)?`, String(answer), [
+      String(answer + c), String(answer - 2), String(a * (b - 2) - c),
+    ])
+  }
+  if (city === computerCity) {
+    return choiceQuestion(
+      'Algorithms • hard',
+      'A sorted list has 1,024 items. At most how many checks does binary search need?',
+      '11',
+      ['9', '10', '32']
+    )
+  }
+  if (city === puzzleCity) {
+    const a = 16 + Math.floor(Math.random() * 15)
+    const b = 6 + Math.floor(Math.random() * 8)
+    const c = 17 + Math.floor(Math.random() * 19)
+    const answer = a * b - c
+    return {
+      category: 'Vault riddle • hard',
+      prompt: `A rune asks: (${a} × ${b}) − ${c}. Type the number.`,
+      answer: String(answer),
+      accept: [String(answer)],
+    }
+  }
+  const a = 36 + Math.floor(Math.random() * 25)
+  const b = 12 + Math.floor(Math.random() * 15)
+  const answer = a * 3 - b * 2
+  return choiceQuestion('World logic • hard', `A caravan travels ${a} leagues three times, then turns back ${b} leagues twice. How far from its start?`, String(answer), [
+    String(answer + b), String(a + b * 2), String(answer - b),
+  ])
+}

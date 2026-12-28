@@ -161,7 +161,7 @@ export function exploration(socket, ui) {
         balance +
         ' gems</span></div>' +
         rows +
-        '<p>Potions and spells activate automatically once. Horses stay with you for this session.</p>',
+        '<p>Keep duel items in your battle tray and choose when to use them. Horses stay with you for this session.</p>',
       'shop'
     )
     if (!modal.open) modal.showModal()

@@ -23,7 +23,7 @@ const snapshot = ({ id, name, x, y, fly, run, ride, red, duel, socket }) => ({
 })
 const notify = (p, msg) => p.socket?.emit('notice', msg)
 
-export function attachRooms(io, timing, grace = 25000) {
+export function attachRooms(io, timing, grace = 60000) {
   const realms = new Map()
 
   function broadcast(realm) {
@@ -273,6 +273,11 @@ export function attachRooms(io, timing, grace = 25000) {
       if (distance(sender, target) <= reach && available(sender) && available(target)) begin(sender, target)
     })
     socket.on('ready', () => p?.duel?.ready(p.duel.players.indexOf(p)))
+    socket.on('useItem', (key) => {
+      if (!p?.duel) return
+      const result = p.duel.useItem(p.duel.players.indexOf(p), key)
+      if (typeof result === 'string') error(result)
+    })
     socket.on('answer', (data) =>
       p?.duel?.answer(p.duel.players.indexOf(p), data?.id, data?.option, data?.text)
     )

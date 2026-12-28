@@ -148,7 +148,7 @@ function hud() {
           (game.me === i ? ' <small>YOU</small>' : '') +
           '</div><div class="hearts">' +
           Array.from(
-            { length: 5 },
+            { length: Math.max(5, hp) },
             (_, n) =>
               '<span class="' +
               (showHit && n === hp ? 'damage' : n >= hp ? 'lost' : '') +
@@ -165,14 +165,17 @@ function hud() {
 }
 function typedField(q, reveal, locked, chosen) {
   const shown = typeof chosen === 'string' ? chosen : ''
+  const disabled = locked || reveal || q.blackout
   return (
     '<form class="riddle" data-riddle>' +
     '<input id="riddle" name="riddle" autocomplete="off" autocapitalize="off"' +
-    ' spellcheck="false" maxlength="64" placeholder="Type your answer…"' +
-    (locked || reveal ? ' disabled value="' + esc(shown) + '"' : '') +
+    ' spellcheck="false" maxlength="64" placeholder="' +
+    (q.blackout ? 'Blackout • answer locked' : 'Type your answer…') +
+    '"' +
+    (disabled ? ' disabled value="' + esc(shown) + '"' : '') +
     '>' +
     '<button class="btn gold" type="submit"' +
-    (locked || reveal ? ' disabled' : '') +
+    (disabled ? ' disabled' : '') +
     '>' +
     icon('check') +
     'Cast' +
@@ -188,6 +191,7 @@ function submitRiddle(form) {
   if (
     game?.phase !== 'question' ||
     game.paused ||
+    game.question?.blackout ||
     !socket.connected ||
     game.players[game.me].pick !== null ||
     modal.open
@@ -199,9 +203,32 @@ function submitRiddle(form) {
   play('click')
   socket.emit('answer', { text, id: game.id })
 }
+function itemTray() {
+  const inventory = game.inventory || {}
+  const queued = game.queuedItems || {}
+  const names = { heal: 'Golden Heart', fog: 'Blackout', curse: 'Screw You' }
+  const buttons = Object.keys(names)
+    .filter((key) => inventory[key] || queued[key])
+    .map(
+      (key) =>
+        '<button type="button" class="duel-item ' +
+        (queued[key] ? 'queued' : '') +
+        '" data-action="use-item" data-item="' +
+        key +
+        '" ' +
+        (!inventory[key] ? 'disabled' : '') +
+        '><b>' +
+        names[key] +
+        '</b><small>' +
+        (queued[key] ? 'Queued for next round' : key === 'heal' ? 'Gain 1 HP now' : 'Use next round') +
+        '</small></button>'
+    )
+    .join('')
+  return buttons ? '<div class="duel-items">' + buttons + '</div>' : ''
+}
 function fight() {
   const { me, phase, round, players, attacker, question: q } = game
-  if (phase === 'countdown') return hud() + '<div class="count"><span>Get ready</span><strong></strong></div>'
+  if (phase === 'countdown') return hud() + '<div class="count"><span>Get ready</span><strong></strong></div>' + itemTray()
   const reveal = phase === 'result',
     chosen = players[me].pick,
     locked = chosen !== null
@@ -219,7 +246,9 @@ function fight() {
     : q.options
         .map((answer, i) => {
           if (answer === null)
-            return '<button class="answer hidden-pick" data-pick="' + i + '" disabled>Hidden by mist</button>'
+            return '<button class="answer hidden-pick" data-pick="' + i + '" disabled>' +
+              (q.blackout ? 'Blackout • 2s' : 'Hidden by mist') +
+              '</button>'
           const state = reveal && i === q.correct ? 'right' : chosen === i ? 'wrong' : ''
           return (
             '<button data-pick="' +
@@ -258,7 +287,7 @@ function fight() {
             : typed
               ? 'Type your answer'
               : 'Choose an answer') +
-        '</div>',
+        '</div>' + itemTray(),
       'quiz'
     )
   )
@@ -505,6 +534,10 @@ document.addEventListener('click', (e) => {
     return
   }
   if (pick !== undefined) return answer(+pick)
+  if (action === 'use-item') {
+    if (socket.connected) socket.emit('useItem', target.dataset.item)
+    return
+  }
   if (realm.active) realm.act(action)
   if (action !== 'sound') play(action === 'roll' ? 'dice' : action === 'ready' ? 'ready' : 'click')
   switch (action) {

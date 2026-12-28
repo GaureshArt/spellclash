@@ -1,5 +1,5 @@
 import { rivals } from '../shared/encounters.js'
-import { createDeck, isTyped, riddle, typedMatch } from './questions.js'
+import { createDeck, harderQuestion, typedMatch } from './questions.js'
 
 export const durations = { countdown: 3000, question: 30000, result: 2700 }
 
@@ -10,6 +10,7 @@ export function player(name, bot = false) {
 export class Duel {
   constructor(code, host, publish, timing = durations, city) {
     this.code = code
+    this.city = city
     this.players = [host]
     this.publish = publish
     this.draw = createDeck(city)
@@ -19,6 +20,8 @@ export class Duel {
     this.deadline = 0
     this.remaining = 0
     this.paused = false
+    this.queuedItems = [{}, {}]
+    this.blackoutUntil = [0, 0]
   }
 
   view(me) {
@@ -38,6 +41,8 @@ export class Duel {
       duration: this.timing[this.phase],
       left,
       healed: revealed && this.healed,
+      inventory: { ...this.players[me].inventory },
+      queuedItems: { ...this.queuedItems[me] },
       players: this.players.map(({ name, hp, pick, ready, bot, socket }, i) => ({
         name,
         hp,
@@ -51,7 +56,14 @@ export class Duel {
             prompt,
             category,
             typed: !!this.typed,
-            options: this.typed ? null : masked ? options.map((x, i) => (i % 2 === 0 ? null : x)) : options,
+            blackout: this.phase === 'question' && Date.now() < this.blackoutUntil[me],
+            options: this.typed
+              ? null
+              : Date.now() < this.blackoutUntil[me]
+                ? options.map(() => null)
+                : masked
+                  ? options.map((x, i) => (i % 2 === 0 ? null : x))
+                  : options,
             correct: revealed ? correct : undefined,
             // A typed riddle reveals its accepted answer once the round ends.
             answer: revealed && this.typed ? this.questions[me].answer : undefined,
@@ -83,14 +95,24 @@ export class Duel {
       this.questions = [this.question, this.question]
       this.fog = [false, false]
       this.healed = false
+      this.blackoutUntil = [0, 0]
       this.players.forEach(({ inventory }, i) => {
-        if (this.round === 2 && inventory.fog) {
-          inventory.fog = false
-          this.fog[1 - i] = true
+        if (this.queuedItems[i].fog) {
+          this.queuedItems[i].fog = false
+          this.blackoutUntil[1 - i] = Date.now() + 2000
         }
-        if (this.round === 3 && inventory.curse) {
+        if (this.queuedItems[i].curse) {
+          this.queuedItems[i].curse = false
+          this.questions[1 - i] = harderQuestion(this.city)
+        }
+        // Consume legacy inventory bought by older builds as a one-round queue.
+        if (inventory.fog) {
+          inventory.fog = false
+          this.blackoutUntil[1 - i] = Date.now() + 2000
+        }
+        if (inventory.curse) {
           inventory.curse = false
-          this.questions[1 - i] = riddle()
+          this.questions[1 - i] = harderQuestion(this.city)
         }
       })
       this.players.forEach((p) => {
@@ -100,7 +122,7 @@ export class Duel {
       this.botDelay =
         (profile?.min ?? 3500) +
         Math.random() * (profile?.spread ?? 5500) +
-        (this.fog[1] ? 2500 : 0) +
+        (this.blackoutUntil[1] > Date.now() ? 2000 : 0) +
         (this.questions[1] !== this.question ? 1800 : 0)
     }
     if (phase === 'over') this.winner = this.players.findIndex((p) => p.hp > 0)
@@ -117,14 +139,8 @@ export class Duel {
       if (this.phase === 'question') this.resolve(null)
       else this.enter(this.players.some((p) => !p.hp) ? 'over' : 'question')
     }, this.remaining)
-    if (this.phase === 'question' && this.fog.some(Boolean)) {
-      this.fogTimer = setTimeout(
-        () => {
-          this.fog = [false, false]
-          this.publish()
-        },
-        Math.max(0, 3000 - this.timing.question + this.remaining)
-      )
+    if (this.phase === 'question' && this.blackoutUntil.some((until) => until > Date.now())) {
+      this.fogTimer = setTimeout(() => this.publish(), 2000)
     }
     if (this.phase === 'question' && this.players[1].bot && this.players[1].pick === null) {
       this.botTimer = setTimeout(() => {
@@ -142,6 +158,7 @@ export class Duel {
 
   answer(index, id, option, text) {
     if (this.paused || this.phase !== 'question' || id !== this.id || Date.now() >= this.deadline) return
+    if (Date.now() < this.blackoutUntil[index]) return
     const p = this.players[index]
     if (p.pick !== null) return
     let correct
@@ -152,7 +169,6 @@ export class Duel {
       correct = typedMatch(this.questions[index], guess)
     } else {
       if (!Number.isInteger(option) || option < 0 || option > 3) return
-      if (this.fog[index] && option % 2 === 0) return
       p.pick = option
       correct = option === this.questions[index].correct
     }
@@ -161,16 +177,31 @@ export class Duel {
     else this.publish()
   }
 
+  useItem(index, key) {
+    if (!['countdown', 'question', 'result'].includes(this.phase)) return 'Items can only be used during a duel.'
+    const p = this.players[index]
+    if (!p?.inventory[key]) return 'You do not have that item.'
+    if (key === 'heal') {
+      if (p.hp >= 6) return 'Your hearts are already full.'
+      p.hp++
+      p.inventory.heal = false
+      this.healed = true
+      this.publish()
+      return true
+    }
+    if (key !== 'fog' && key !== 'curse') return 'That item cannot be used here.'
+    if (this.queuedItems[index][key]) return 'That item is already queued for next round.'
+    p.inventory[key] = false
+    this.queuedItems[index][key] = true
+    this.publish()
+    return true
+  }
+
   resolve(attacker) {
     this.attacker = attacker
     if (attacker !== null) {
       const target = this.players[1 - attacker]
       target.hp--
-      if (target.hp === 1 && target.inventory.heal) {
-        target.inventory.heal = false
-        target.hp++
-        this.healed = true
-      }
     }
     this.enter('result')
   }
