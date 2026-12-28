@@ -499,7 +499,7 @@ dialog h2,
 }
 .player {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.7rem;
   font-size: 1.55rem;
   background: #151735ed;
@@ -510,7 +510,8 @@ dialog h2,
   padding: 0.5rem 1rem 0.65rem 0.5rem;
   border-radius: 7px;
 }
-.player > div {
+.player-info {
+  flex: 1;
   min-width: 0;
 }
 .player:last-child {
@@ -723,15 +724,15 @@ kbd svg {
 .duel-items {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.55rem;
-  margin: 0.85rem auto 0;
+  justify-content: flex-start;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
 }
 .duel-item {
   display: grid;
   gap: 0.12rem;
-  min-width: 8.5rem;
-  padding: 0.48rem 0.7rem;
+  min-width: 6.4rem;
+  padding: 0.36rem 0.5rem;
   border: 2px solid #1a1730;
   border-radius: 5px;
   background: linear-gradient(#43366f, #2c2852);
@@ -754,11 +755,14 @@ kbd svg {
 }
 .duel-item b {
   font-family: 'Pixelify Sans', sans-serif;
-  font-size: 1rem;
+  font-size: 0.9rem;
 }
 .duel-item small {
   color: #d4c9f3;
-  font-size: 0.78rem;
+  font-size: 0.68rem;
+}
+.player:last-child .duel-items {
+  justify-content: flex-end;
 }
 .result .feedback {
   color: var(--gold);

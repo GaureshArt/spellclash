@@ -143,7 +143,7 @@ function hud() {
           (i === 1 && game.rival
             ? '<span class="badge ' + game.rival + '">' + avatar() + '</span>'
             : avatar(i)) +
-          '<div><div>' +
+          '<div class="player-info"><div>' +
           esc(name) +
           (game.me === i ? ' <small>YOU</small>' : '') +
           '</div><div class="hearts">' +
@@ -154,9 +154,11 @@ function hud() {
               (showHit && n === hp ? 'damage' : n >= hp ? 'lost' : '') +
               '">' +
               icon('heart') +
-              '</span>'
+          '</span>'
           ).join('') +
-          '</div></div></div>'
+          '</div>' +
+          (game.me === i ? itemTray() : '') +
+          '</div></div>'
         )
       })
       .join('') +
@@ -228,7 +230,7 @@ function itemTray() {
 }
 function fight() {
   const { me, phase, round, players, attacker, question: q } = game
-  if (phase === 'countdown') return hud() + '<div class="count"><span>Get ready</span><strong></strong></div>' + itemTray()
+  if (phase === 'countdown') return hud() + '<div class="count"><span>Get ready</span><strong></strong></div>'
   const reveal = phase === 'result',
     chosen = players[me].pick,
     locked = chosen !== null
@@ -287,7 +289,7 @@ function fight() {
             : typed
               ? 'Type your answer'
               : 'Choose an answer') +
-        '</div>' + itemTray(),
+        '</div>',
       'quiz'
     )
   )
