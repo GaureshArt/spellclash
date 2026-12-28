@@ -1,3 +1,5 @@
+import { tagDifficulty } from './difficulty.js'
+
 // Axiomoria keeps its own deck, so duels fought in the arithmetic city draw
 // only on mathematics. Every row is unmatched by the general bank in
 // server/questions.js, which keeps decks separate rather than merely ordered.
@@ -142,12 +144,14 @@ Split 24 gems between 3 mages equally. How many each?|8|6|9|12
 A snail climbs 3 units by day and slips 2 by night. In how many days does it reach 10 units?|8|10|5|7`,
 }
 
-export const mathQuestions = Object.entries(bank).flatMap(([category, rows]) =>
-  rows
-    .trim()
-    .split('\n')
-    .map((row) => {
-      const [prompt, ...choices] = row.split('|')
-      return { category, prompt, choices }
-    })
+export const mathQuestions = tagDifficulty(
+  Object.entries(bank).flatMap(([category, rows]) =>
+    rows
+      .trim()
+      .split('\n')
+      .map((row) => {
+        const [prompt, ...choices] = row.split('|')
+        return { category, prompt, choices }
+      })
+  )
 )

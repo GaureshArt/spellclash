@@ -154,7 +154,7 @@ function hud() {
               (showHit && n === hp ? 'damage' : n >= hp ? 'lost' : '') +
               '">' +
               icon('heart') +
-          '</span>'
+              '</span>'
           ).join('') +
           '</div>' +
           (game.me === i ? itemTray() : '') +
@@ -248,9 +248,13 @@ function fight() {
     : q.options
         .map((answer, i) => {
           if (answer === null)
-            return '<button class="answer hidden-pick" data-pick="' + i + '" disabled>' +
+            return (
+              '<button class="answer hidden-pick" data-pick="' +
+              i +
+              '" disabled>' +
               (q.blackout ? 'Blackout • 2s' : 'Hidden by mist') +
               '</button>'
+            )
           const state = reveal && i === q.correct ? 'right' : chosen === i ? 'wrong' : ''
           return (
             '<button data-pick="' +
@@ -272,9 +276,13 @@ function fight() {
     panel(
       '<div class="bar"><span>Round ' +
         round +
-        '</span><b>' +
+        '</span><b class="difficulty ' +
+        esc(q.difficulty || 'medium') +
+        '">' +
         esc(q.category) +
-        '</b><span id="seconds"></span></div><div class="timer"><div></div></div>' +
+        ' <small>' +
+        esc((q.difficulty || 'medium').toUpperCase()) +
+        '</small></b><span id="seconds"></span></div><div class="timer"><div></div></div>' +
         '<h2>' +
         esc(q.prompt) +
         '</h2><div class="answers">' +

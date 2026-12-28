@@ -599,6 +599,30 @@ dialog h2,
 .bar span {
   width: 5rem;
 }
+.bar .difficulty {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  color: #e7edff;
+  font-size: 1.05rem;
+}
+.difficulty small {
+  padding: 0.16rem 0.4rem;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.72rem;
+  line-height: 1;
+}
+.difficulty.easy small {
+  color: #8ef0b1;
+}
+.difficulty.medium small {
+  color: #ffdc76;
+}
+.difficulty.hard small {
+  color: #ff8391;
+}
 #seconds {
   text-align: right;
 }
@@ -736,11 +760,15 @@ kbd svg {
   border: 2px solid #1a1730;
   border-radius: 5px;
   background: linear-gradient(#43366f, #2c2852);
-  box-shadow: inset 0 0 0 2px #7564a5, 0 3px #17152b;
+  box-shadow:
+    inset 0 0 0 2px #7564a5,
+    0 3px #17152b;
   color: #fff5cd;
   font: inherit;
   cursor: pointer;
-  transition: transform 120ms ease, filter 120ms ease;
+  transition:
+    transform 120ms ease,
+    filter 120ms ease;
 }
 .duel-item:hover:not(:disabled) {
   transform: translateY(-2px);

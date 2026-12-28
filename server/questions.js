@@ -1,6 +1,7 @@
 import { mathQuestions } from './mathematics.js'
 import { computerQuestions } from './computing.js'
 import { puzzleQuestions, typedMatch } from './puzzles.js'
+import { tagDifficulty } from './difficulty.js'
 
 // Each row contains the prompt, correct answer, then three distractors.
 // The deck and the order of the choices are shuffled independently.
@@ -144,7 +145,7 @@ const rows = (categories) =>
       })
   )
 
-export const questions = rows(bank)
+export const questions = tagDifficulty(rows(bank))
 // City indexes in shared/map.js. Duels fought in these cities draw only on the
 // matching deck; everywhere else uses the mixed bank above.
 export const mathCity = 2
@@ -172,13 +173,23 @@ export function createDeck(city) {
   const source = decks.get(city) ?? questions
   const typed = isTyped(city)
   let deck = []
+  const playable = (row) => {
+    if (typed) {
+      return {
+        category: row.category,
+        difficulty: row.difficulty,
+        prompt: row.prompt,
+        answer: row.answer,
+        accept: row.accept,
+      }
+    }
+    const { category, difficulty, prompt, choices } = row
+    const options = shuffle(choices)
+    return { category, difficulty, prompt, options, correct: options.indexOf(choices[0]) }
+  }
   return () => {
     if (!deck.length) deck = shuffle(source)
-    const row = deck.pop()
-    if (typed) return { category: row.category, prompt: row.prompt, answer: row.answer, accept: row.accept }
-    const { category, prompt, choices } = row
-    const options = shuffle(choices)
-    return { category, prompt, options, correct: options.indexOf(choices[0]) }
+    return playable(deck.pop())
   }
 }
 
@@ -198,47 +209,30 @@ export function riddle() {
   }
 }
 
-function choiceQuestion(category, prompt, correct, distractors) {
-  const options = shuffle([correct, ...distractors])
-  return { category, prompt, options, correct: options.indexOf(correct) }
-}
-
-// Screw You keeps the city's subject deck: math, computing, typed riddles, or
-// the shared world deck each get a harder question in the same style.
-export function harderQuestion(city) {
-  if (city === mathCity) {
-    const a = 18 + Math.floor(Math.random() * 13)
-    const b = 7 + Math.floor(Math.random() * 6)
-    const c = 4 + Math.floor(Math.random() * 9)
-    const answer = a * b - c * 2
-    return choiceQuestion('Advanced arithmetic', `What is ${a} × ${b} − (${c} × 2)?`, String(answer), [
-      String(answer + c), String(answer - 2), String(a * (b - 2) - c),
-    ])
-  }
-  if (city === computerCity) {
-    return choiceQuestion(
-      'Algorithms • hard',
-      'A sorted list has 1,024 items. At most how many checks does binary search need?',
-      '11',
-      ['9', '10', '32']
-    )
-  }
-  if (city === puzzleCity) {
-    const a = 16 + Math.floor(Math.random() * 15)
-    const b = 6 + Math.floor(Math.random() * 8)
-    const c = 17 + Math.floor(Math.random() * 19)
-    const answer = a * b - c
+// Screw You stays in the active city's question bank and excludes the current
+// prompt, while guaranteeing the target receives a hard-tagged question.
+export function harderQuestion(city, excludePrompt) {
+  const source = decks.get(city) ?? questions
+  const hard = source.filter((question) => question.difficulty === 'hard')
+  const alternatives = hard.filter((question) => question.prompt !== excludePrompt)
+  const pool = alternatives.length ? alternatives : hard
+  if (!pool.length) return createDeck(city)()
+  const row = pool[Math.floor(Math.random() * pool.length)]
+  if (isTyped(city)) {
     return {
-      category: 'Vault riddle • hard',
-      prompt: `A rune asks: (${a} × ${b}) − ${c}. Type the number.`,
-      answer: String(answer),
-      accept: [String(answer)],
+      category: row.category,
+      difficulty: row.difficulty,
+      prompt: row.prompt,
+      answer: row.answer,
+      accept: row.accept,
     }
   }
-  const a = 36 + Math.floor(Math.random() * 25)
-  const b = 12 + Math.floor(Math.random() * 15)
-  const answer = a * 3 - b * 2
-  return choiceQuestion('World logic • hard', `A caravan travels ${a} leagues three times, then turns back ${b} leagues twice. How far from its start?`, String(answer), [
-    String(answer + b), String(a + b * 2), String(answer - b),
-  ])
+  const options = shuffle(row.choices)
+  return {
+    category: row.category,
+    difficulty: row.difficulty,
+    prompt: row.prompt,
+    options,
+    correct: options.indexOf(row.choices[0]),
+  }
 }

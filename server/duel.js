@@ -55,6 +55,7 @@ export class Duel {
         ? {
             prompt,
             category,
+            difficulty: this.questions?.[me]?.difficulty ?? 'medium',
             typed: !!this.typed,
             blackout: this.phase === 'question' && Date.now() < this.blackoutUntil[me],
             options: this.typed
@@ -103,7 +104,7 @@ export class Duel {
         }
         if (this.queuedItems[i].curse) {
           this.queuedItems[i].curse = false
-          this.questions[1 - i] = harderQuestion(this.city)
+          this.questions[1 - i] = harderQuestion(this.city, this.questions[1 - i].prompt)
         }
       })
       this.players.forEach((p) => {
@@ -169,7 +170,8 @@ export class Duel {
   }
 
   useItem(index, key) {
-    if (!['countdown', 'question', 'result'].includes(this.phase)) return 'Items can only be used during a duel.'
+    if (!['countdown', 'question', 'result'].includes(this.phase))
+      return 'Items can only be used during a duel.'
     const p = this.players[index]
     if (!p?.inventory[key]) return 'You do not have that item.'
     if (key === 'heal') {

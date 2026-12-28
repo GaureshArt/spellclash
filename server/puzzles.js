@@ -1,3 +1,5 @@
+import { tagDifficulty } from './difficulty.js'
+
 // Enigmara asks riddles that must be typed. Each row carries the prompt, the
 // answer, then any accepted aliases separated by "|". Answers are compared
 // after normalisation, so case, spacing and surrounding punctuation never
@@ -87,19 +89,21 @@ export const normalise = (text) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '')
 
-export const puzzleQuestions = Object.entries(bank).flatMap(([category, rows]) =>
-  rows
-    .trim()
-    .split('\n')
-    .map((row) => {
-      const [prompt, answer, ...aliases] = row.split('|')
-      return {
-        category,
-        prompt,
-        answer,
-        accept: [...new Set([answer, ...aliases].map(normalise))],
-      }
-    })
+export const puzzleQuestions = tagDifficulty(
+  Object.entries(bank).flatMap(([category, rows]) =>
+    rows
+      .trim()
+      .split('\n')
+      .map((row) => {
+        const [prompt, answer, ...aliases] = row.split('|')
+        return {
+          category,
+          prompt,
+          answer,
+          accept: [...new Set([answer, ...aliases].map(normalise))],
+        }
+      })
+  )
 )
 
 export function typedMatch(puzzle, typed) {

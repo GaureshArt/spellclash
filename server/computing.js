@@ -1,3 +1,5 @@
+import { tagDifficulty } from './difficulty.js'
+
 // Cipherhold keeps its own deck, so duels fought in the computing city draw
 // only on computer science. Every row is unmatched by the general bank in
 // server/questions.js and by Axiomoria's mathematics bank.
@@ -92,12 +94,14 @@ What is the purpose of a heatsink?|Dissipate heat|Increase voltage|Store data|Ro
 Which unit measures a display's pixel count?|Resolution|Refresh rate|Contrast|Brightness`,
 }
 
-export const computerQuestions = Object.entries(bank).flatMap(([category, rows]) =>
-  rows
-    .trim()
-    .split('\n')
-    .map((row) => {
-      const [prompt, ...choices] = row.split('|')
-      return { category, prompt, choices }
-    })
+export const computerQuestions = tagDifficulty(
+  Object.entries(bank).flatMap(([category, rows]) =>
+    rows
+      .trim()
+      .split('\n')
+      .map((row) => {
+        const [prompt, ...choices] = row.split('|')
+        return { category, prompt, choices }
+      })
+  )
 )
