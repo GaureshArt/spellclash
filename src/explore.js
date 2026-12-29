@@ -527,13 +527,18 @@ export function exploration(socket, ui) {
       ctx.fillStyle = p === me ? '#ffe464' : 'white'
       ctx.fillText(label, x, top + 13)
     }
+    // Repeat flight paths across the world. The camera only selects visible copies.
     for (let j = 0; j < 5; j++) {
-      const x = cx + ((t * 27 + j * 107) % (w + 70)) - 35,
-        y = cy + 20 + j * 19 + Math.sin(t + j) * 8
-      box(x, y, 5, 3, '#202940')
-      for (const s of [-1, 1]) {
-        box(x + 1 + 4 * s, y - 1, 3, 2, '#ffffff')
-        box(x + 1 + 7 * s, y + Math.sin(t * 8 + j) * 3 - 1, 4, 2, '#314775')
+      const phase = (t * (24 + j) + j * 157) % 800
+      const altitude = j * 97 + Math.sin(t + j) * 8
+      for (let y = altitude + Math.ceil((cy - 8 - altitude) / 480) * 480; y < cy + h + 8; y += 480) {
+        for (let x = phase + Math.ceil((cx - 14 - phase) / 800) * 800; x < cx + w + 14; x += 800) {
+          box(x, y, 5, 3, '#202940')
+          for (const s of [-1, 1]) {
+            box(x + 1 + 4 * s, y - 1, 3, 2, '#ffffff')
+            box(x + 1 + 7 * s, y + Math.sin(t * 8 + j) * 3 - 1, 4, 2, '#314775')
+          }
+        }
       }
     }
     ctx.restore()
