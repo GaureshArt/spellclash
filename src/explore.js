@@ -6,7 +6,7 @@ import { makeMage } from './mage.js'
 import { renderer, part } from './voxel.js'
 import { icon } from './art.js'
 import { play } from './audio.js'
-import { cities, distance, gems, reach, mapSize, fare, region } from '../shared/map.js'
+import { cities, distance, gems, reach, mapSize, fare, region, sportsCity } from '../shared/map.js'
 
 const $ = (s) => document.querySelector(s)
 const keys = new Set()
@@ -333,6 +333,16 @@ export function exploration(socket, ui) {
       (8 + Math.round((Math.atan2(p.y - me.y, p.x - me.x) * 4) / Math.PI)) % 8
     ]
   }
+  // Ease the view up near the stadium to keep the statues below the HUD.
+  function cameraLift() {
+    const arena = cities[sportsCity]
+    const distanceToArena = Math.hypot(me.sx - arena.x, me.sy - arena.y)
+    return (
+      12 +
+      Math.min(1, Math.max(0, (360 - distanceToArena) / 240)) *
+        Math.min(40, Math.max(0, 235 - scene.height / 2))
+    )
+  }
   function draw(ms) {
     raf = requestAnimationFrame(draw)
     if (ms - old < 30 || !me) return
@@ -347,7 +357,7 @@ export function exploration(socket, ui) {
       p.lift += ((p.fly ? 38 : 0) - p.lift) * 0.25
     }
     const cx = Math.round(me.sx - w / 2),
-      cy = Math.round(me.sy - h / 2 - 12)
+      cy = Math.round(me.sy - h / 2 - cameraLift())
     ctx.drawImage(
       map.ground,
       -map.pad * 2 - cx,
@@ -472,9 +482,17 @@ export function exploration(socket, ui) {
     for (let j = 0; j < 42; j++) {
       const dx = (((j * 157 + Math.sin(t + j) * 7) % w) + w) % w
       const dy = (j * 67 + (zone === 3 ? 8 : 14) * t) % h
-      const color = ['#fffeab', '#37faff', '#3efbff', '#72ffcc', '#ffe656', '#98f683', '#eb83ff', '#ffb540'][
-        zone
-      ]
+      const color = [
+        '#fffeab',
+        '#37faff',
+        '#3efbff',
+        '#72ffcc',
+        '#ffe656',
+        '#98f683',
+        '#eb83ff',
+        '#ffb540',
+        '#fff2b4',
+      ][zone]
       ctx.globalAlpha = 0.38 + Math.sin(j + t * 2) * 0.3
       box(cx + dx, cy + (zone === 3 ? dy : h - dy), 2, zone === 1 ? 7 : 2, color)
     }
@@ -583,7 +601,7 @@ export function exploration(socket, ui) {
     function point(e) {
       goal = {
         x: me.sx + (e.clientX - innerWidth / 2) / scale,
-        y: me.sy + (e.clientY - innerHeight / 2) / scale - 12,
+        y: me.sy + (e.clientY - innerHeight / 2) / scale - cameraLift(),
       }
     }
     scene.onpointerdown = (e) => {

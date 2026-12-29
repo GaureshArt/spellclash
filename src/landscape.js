@@ -1,9 +1,10 @@
+import { olympia } from './olympia.js'
 import { enigmara } from './enigmara.js'
 import { cipherhold } from './cipherhold.js'
 import { stallAt } from '../shared/encounters.js'
 import { axiomoria } from './axiomoria.js'
 import { box, part, renderer } from './voxel.js'
-import { cities, coast, mapSize, roads, region, riverX } from '../shared/map.js'
+import { cities, coast, mapSize, roads, region, sportsCity, riverX } from '../shared/map.js'
 
 function sprite(w, h, build, angle = -0.32) {
   const canvas = document.createElement('canvas')
@@ -161,8 +162,19 @@ const terrain = [
   ['#154e4a', '#206448', '#2b784a', '#328e4c'],
   ['#322550', '#43295e', '#4e3075', '#573584'],
   ['#763547', '#8b3f42', '#a9493e', '#ba5133'],
+  ['#176443', '#197449', '#237c4b', '#278754'],
 ]
-const paths = ['#ffd880', '#374369', '#6768b2', '#383053', '#f9da85', '#9ba551', '#8a5c99', '#d48342']
+const paths = [
+  '#ffd880',
+  '#374369',
+  '#6768b2',
+  '#383053',
+  '#f9da85',
+  '#9ba551',
+  '#8a5c99',
+  '#d48342',
+  '#b75b40',
+]
 
 export function buildMap() {
   const ground = document.createElement('canvas'),
@@ -179,7 +191,12 @@ export function buildMap() {
   const pick = (list) => list[Math.floor(rand() * list.length)]
   const objects = []
   const add = (sprite, x, y) => objects.push({ sprite, x, y })
-  const districts = { 1: cipherhold(sprite), 2: axiomoria(sprite), 3: enigmara(sprite) }
+  const districts = {
+    1: cipherhold(sprite),
+    2: axiomoria(sprite),
+    3: enigmara(sprite),
+    [sportsCity]: olympia(sprite),
+  }
   const trees = [tree(0), tree(1), tree(2)]
   const homes = [cottage(0xe14c33), cottage(0x3072b6), cottage(0x844499)]
   const ridge = [0x82b644, 0xe5feff, 0xf4832e].map((color, n) =>
@@ -225,7 +242,12 @@ export function buildMap() {
           ? '#f9db7c'
           : terrain[area][Math.min(3, Math.max(0, Math.round(1.5 + hue * 0.7 + rand() - 0.5)))]
       ctx.fillRect(x, y, 10, 10)
-      if (area === 1) {
+      if (area === sportsCity) {
+        if (Math.floor(x / 60) % 2) {
+          ctx.fillStyle = '#acff9812'
+          ctx.fillRect(x, y, 10, 10)
+        }
+      } else if (area === 1) {
         ctx.fillStyle = '#2a3861'
         if (x % 80 < 10) ctx.fillRect(x, y, 2, 10)
         if (y % 80 === 0) ctx.fillRect(x, y, 10, 2)
@@ -336,6 +358,11 @@ export function buildMap() {
       cities.some((c) => (c.x - x) ** 2 + (c.y - y) ** 2 < 52000)
     )
       continue
+    if (
+      region(x, y) === sportsCity &&
+      (n % 3 || (Math.abs(x - cities[sportsCity].x) < 300 && Math.abs(y - cities[sportsCity].y) < 180))
+    )
+      continue
     add(districts[region(x, y)]?.node ?? (n % 2 ? bush : stone), x, y)
   }
   for (let i = 0; i < 10000; i++) {
@@ -366,6 +393,7 @@ export function buildMap() {
     [1, 104],
     [2, 96],
     [3, 128],
+    [sportsCity, 114],
     [4, 80],
   ]) {
     for (let x = 0; x < mapSize.x + 380; x += stride)
@@ -378,6 +406,7 @@ export function buildMap() {
         )
           continue
         if (routes.some((p) => Math.abs(p.x - x) < 74 && Math.abs(p.y - y) < 74)) continue
+        if (i === sportsCity && Math.abs(cities[i].x - x) < 340 && Math.abs(cities[i].y - y) < 235) continue
         if (districts[i]) add(pick(districts[i].skyline), x, y)
         else if (x % 400 && y % 400) {
           for (let dy = 0; dy < 60; dy += 22) add(wheat, x, y + dy)
@@ -402,6 +431,10 @@ export function buildMap() {
       for (const s of [-1, 1]) {
         if (!theme.parts)
           theme.skyline.forEach((building, n) => add(building, x + s * (137 + n * 81), y - 85 - (n % 2) * 28))
+        if (i === sportsCity) {
+          add(theme.node, x + s * 147, y + 82)
+          continue
+        }
         for (const [dx, dy] of [
           [110, 78],
           [52, 74],

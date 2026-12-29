@@ -8,7 +8,9 @@ export const cities = [
   { name: 'Elderwood', x: 1960, y: 2250, landmark: 'Sylvan Tree' },
   { name: 'Veil Ruins', x: 3280, y: 2460, landmark: 'Lost Portal' },
   { name: 'Ember Hills', x: 4520, y: 2370, landmark: 'Fire Shrine' },
+  { name: 'Olympia', x: 1250, y: 1540, landmark: 'Champions' },
 ]
+export const sportsCity = 8
 export const mapSize = { x: 5120, y: 3200 }
 export const reach = 95,
   fare = 3
@@ -24,9 +26,14 @@ export const gems = cities.flatMap(({ x, y }) =>
     [185, 118],
   ].map(([dx, dy]) => ({ x: x + dx, y: y + dy }))
 )
-for (let n = 0; n < 8; n++) {
+for (let n = 0; n < cities.length; n++) {
   const a = cities[n]
-  for (const b of [n % 4 < 3 && cities[n + 1], cities[n + 4]]) {
+  // Olympia sits between the four western cities in the original grid.
+  const links =
+    n === sportsCity
+      ? [0, 1, 4, 5].map((i) => cities[i])
+      : [n % 4 < 3 && cities[n + 1], n < 4 && cities[n + 4]]
+  for (const b of links) {
     if (!b) continue
     const points = [a]
     for (let i = 1; i < 16; i++) {
@@ -37,13 +44,16 @@ for (let n = 0; n < 8; n++) {
         y: a.y + (b.y - a.y) * k + (Math.abs(b.x - a.x) > 1000 ? bend : 0),
       }
       points.push(p)
-      if (i % 3 === 0) gems.push(p)
+      // Leave the stadium and statue sightlines clear.
+      if (i % 3 === 0 && (n !== sportsCity || i > 3)) gems.push(p)
     }
     roads.push([...points, b])
   }
 }
 export const coast = (y) => 110 + 44 * Math.sin(y / 93) + 28 * Math.sin(y / 36)
 export function region(x, y) {
+  const arena = cities[sportsCity]
+  if ((x - arena.x) ** 2 + (y - arena.y) ** 2 < 490 ** 2) return sportsCity
   const col = Math.min(
     3,
     Math.max(0, Math.floor((x + Math.sin(y / 131) * 100 + Math.cos(y / 52) * 45) / 1280))
