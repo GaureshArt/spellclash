@@ -471,8 +471,8 @@ export function exploration(socket, ui) {
     const zone = region(me.x, me.y)
     for (let j = 0; j < 42; j++) {
       const dx = (((j * 157 + Math.sin(t + j) * 7) % w) + w) % w
-      const dy = (j * 67 + (zone === 3 ? 35 : 14) * t) % h
-      const color = ['#fffeab', '#37faff', '#3efbff', '#fff', '#ffe656', '#98f683', '#eb83ff', '#ffb540'][
+      const dy = (j * 67 + (zone === 3 ? 8 : 14) * t) % h
+      const color = ['#fffeab', '#37faff', '#3efbff', '#72ffcc', '#ffe656', '#98f683', '#eb83ff', '#ffb540'][
         zone
       ]
       ctx.globalAlpha = 0.38 + Math.sin(j + t * 2) * 0.3

@@ -1,3 +1,4 @@
+import { enigmara } from './enigmara.js'
 import { cipherhold } from './cipherhold.js'
 import { stallAt } from '../shared/encounters.js'
 import { axiomoria } from './axiomoria.js'
@@ -155,13 +156,13 @@ const terrain = [
   ['#66bd68', '#75cb69', '#8cd85c', '#94d759'],
   ['#10162e', '#151d39', '#1a2443', '#1e294c'],
   ['#222858', '#2e3369', '#353979', '#3b4383'],
-  ['#aec9eb', '#c4e1f8', '#d8edff', '#e8f8ff'],
+  ['#13142b', '#191c34', '#21283e', '#233949'],
   ['#bca341', '#d3b142', '#e2c65a', '#eed565'],
   ['#154e4a', '#206448', '#2b784a', '#328e4c'],
   ['#322550', '#43295e', '#4e3075', '#573584'],
   ['#763547', '#8b3f42', '#a9493e', '#ba5133'],
 ]
-const paths = ['#ffd880', '#374369', '#6768b2', '#86b5e7', '#f9da85', '#9ba551', '#8a5c99', '#d48342']
+const paths = ['#ffd880', '#374369', '#6768b2', '#383053', '#f9da85', '#9ba551', '#8a5c99', '#d48342']
 
 export function buildMap() {
   const ground = document.createElement('canvas'),
@@ -178,7 +179,7 @@ export function buildMap() {
   const pick = (list) => list[Math.floor(rand() * list.length)]
   const objects = []
   const add = (sprite, x, y) => objects.push({ sprite, x, y })
-  const districts = { 1: cipherhold(sprite), 2: axiomoria(sprite) }
+  const districts = { 1: cipherhold(sprite), 2: axiomoria(sprite), 3: enigmara(sprite) }
   const trees = [tree(0), tree(1), tree(2)]
   const homes = [cottage(0xe14c33), cottage(0x3072b6), cottage(0x844499)]
   const ridge = [0x82b644, 0xe5feff, 0xf4832e].map((color, n) =>
@@ -262,7 +263,7 @@ export function buildMap() {
         ctx.fillStyle = terrain[area][rand() < 0.5 ? 3 : 0]
         ctx.fillRect(x + 2, y + 2, 2, 4)
         ctx.fillRect(x + 6, y, 2, 4)
-        if (rand() < 0.13) {
+        if (area !== 3 && rand() < 0.13) {
           ctx.fillStyle = pick(['#fff7ae', '#ff9a61', '#ffdb59', '#fff'])
           ctx.fillRect(x, y, 4, 4)
         }
@@ -364,6 +365,7 @@ export function buildMap() {
   for (const [i, stride] of [
     [1, 104],
     [2, 96],
+    [3, 128],
     [4, 80],
   ]) {
     for (let x = 0; x < mapSize.x + 380; x += stride)
@@ -382,16 +384,7 @@ export function buildMap() {
         } else if (rand() < 0.5) add(pick(homes), x, y)
       }
   }
-  const landmarks = [
-    gate(false),
-    null,
-    null,
-    shrine(0x15f6ff),
-    mill(),
-    tree(0),
-    shrine(0xd251ff),
-    shrine(0xff4b23),
-  ]
+  const landmarks = [gate(false), null, null, null, mill(), tree(0), shrine(0xd251ff), shrine(0xff4b23)]
   cities.forEach(({ x, y }, i) => {
     ctx.fillStyle = paths[i]
     ctx.fillRect(x - 136, y - 82, 272, 166)
