@@ -1,3 +1,5 @@
+import { sportsCity } from '../shared/map.js'
+import { sportsQuestions } from './sports.js'
 import { mathQuestions } from './mathematics.js'
 import { computerQuestions } from './computing.js'
 import { puzzleQuestions, typedMatch } from './puzzles.js'
@@ -153,6 +155,7 @@ export const computerCity = 1
 // Enigmara asks riddles that players type instead of choosing an option.
 export const puzzleCity = 3
 const decks = new Map([
+  [sportsCity, sportsQuestions],
   [mathCity, mathQuestions],
   [computerCity, computerQuestions],
   [puzzleCity, puzzleQuestions],
