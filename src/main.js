@@ -1,3 +1,4 @@
+import { sportsCity, cities } from '../shared/map.js'
 import { rivals } from '../shared/encounters.js'
 import { exploration } from './explore.js'
 import '@fontsource/jersey-10/latin.css'
@@ -601,17 +602,24 @@ document.addEventListener('click', (e) => {
           '<h2>Choose your city</h2><p>Start together to duel right away, or meet up across the map.</p>' +
             button('highkeep', 'Cipherhold', 'star') +
             button('neon', 'Axiomoria', 'star', 'violet') +
+            button('sports', cities[sportsCity].name + ' · Sports', 'star') +
             button('dismiss', 'Back', 'back', 'plain')
         )
         modal.showModal()
       }
       break
     case 'highkeep':
+    case 'sports':
     case 'neon':
       if (!socket.connected || pending || session) return
       pending = true
       modal.close()
-      socket.emit('enter', { name, mode: modal.dataset.mode, code, city: action === 'highkeep' ? 1 : 2 })
+      socket.emit('enter', {
+        name,
+        mode: modal.dataset.mode,
+        code,
+        city: { highkeep: 1, neon: 2, sports: sportsCity }[action],
+      })
       break
     case 'return':
       modal.close()
