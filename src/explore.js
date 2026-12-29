@@ -399,7 +399,8 @@ export function exploration(socket, ui) {
         ctx.globalAlpha = 1
       }
     }
-    for (const city of cities) {
+    for (const [i, city] of cities.entries()) {
+      if (visible(city)) map.districts[i]?.animate({ box, glow }, city.x, city.y, t)
       box(city.x - 49, city.y - 87, 98, 18, '#161834')
       ctx.fillStyle = '#ffdf79'
       ctx.fillText(city.landmark, city.x, city.y - 74)
@@ -471,11 +472,11 @@ export function exploration(socket, ui) {
     for (let j = 0; j < 42; j++) {
       const dx = (((j * 157 + Math.sin(t + j) * 7) % w) + w) % w
       const dy = (j * 67 + (zone === 3 ? 35 : 14) * t) % h
-      const color = ['#fffeab', '#ffffb5', '#3efbff', '#fff', '#ffe656', '#98f683', '#eb83ff', '#ffb540'][
+      const color = ['#fffeab', '#37faff', '#3efbff', '#fff', '#ffe656', '#98f683', '#eb83ff', '#ffb540'][
         zone
       ]
       ctx.globalAlpha = 0.38 + Math.sin(j + t * 2) * 0.3
-      box(cx + dx, cy + (zone === 3 ? dy : h - dy), 2, zone === 2 ? 6 : 2, color)
+      box(cx + dx, cy + (zone === 3 ? dy : h - dy), 2, zone === 1 ? 7 : 2, color)
     }
     ctx.globalAlpha = 1
     if (goal) {

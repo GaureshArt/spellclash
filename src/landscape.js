@@ -1,3 +1,4 @@
+import { cipherhold } from './cipherhold.js'
 import { stallAt } from '../shared/encounters.js'
 import { axiomoria } from './axiomoria.js'
 import { box, part, renderer } from './voxel.js'
@@ -172,7 +173,7 @@ function mill() {
 }
 const terrain = [
   ['#66bd68', '#75cb69', '#8cd85c', '#94d759'],
-  ['#65aa42', '#71b946', '#7bc047', '#87c548'],
+  ['#10162e', '#151d39', '#1a2443', '#1e294c'],
   ['#222858', '#2e3369', '#353979', '#3b4383'],
   ['#aec9eb', '#c4e1f8', '#d8edff', '#e8f8ff'],
   ['#bca341', '#d3b142', '#e2c65a', '#eed565'],
@@ -180,7 +181,7 @@ const terrain = [
   ['#322550', '#43295e', '#4e3075', '#573584'],
   ['#763547', '#8b3f42', '#a9493e', '#ba5133'],
 ]
-const paths = ['#ffd880', '#ffce76', '#6768b2', '#86b5e7', '#f9da85', '#9ba551', '#8a5c99', '#d48342']
+const paths = ['#ffd880', '#374369', '#6768b2', '#86b5e7', '#f9da85', '#9ba551', '#8a5c99', '#d48342']
 
 export function buildMap() {
   const ground = document.createElement('canvas'),
@@ -198,6 +199,7 @@ export function buildMap() {
   const objects = []
   let district = null
   const add = (sprite, x, y) => objects.push({ sprite, x, y })
+  const districts = { 1: cipherhold(sprite) }
   const trees = [tree(0), tree(1), tree(2)]
   const homes = [cottage(0xe14c33), cottage(0x3072b6), cottage(0x844499)]
   const blocks = [tower(0x52fff9, 84), tower(0xf658d8, 110), tower(0x8f74ff, 58)]
@@ -244,7 +246,15 @@ export function buildMap() {
           ? '#f9db7c'
           : terrain[area][Math.min(3, Math.max(0, Math.round(1.5 + hue * 0.7 + rand() - 0.5)))]
       ctx.fillRect(x, y, 10, 10)
-      if (area === 2) {
+      if (area === 1) {
+        ctx.fillStyle = '#2a3861'
+        if (x % 80 < 10) ctx.fillRect(x, y, 2, 10)
+        if (y % 80 === 0) ctx.fillRect(x, y, 10, 2)
+        if (x % 80 < 10 && y % 80 === 0) {
+          ctx.fillStyle = y % 160 ? '#ff518e' : '#4bdedd'
+          ctx.fillRect(x, y, 6, 4)
+        }
+      } else if (area === 2) {
         // Axiomoria's floor is a counting lattice: fine grid, arithmetic glyphs.
         ctx.fillStyle = '#545596'
         if (x % 60 < 10) ctx.fillRect(x, y, 2, 10)
@@ -347,7 +357,7 @@ export function buildMap() {
       cities.some((c) => (c.x - x) ** 2 + (c.y - y) ** 2 < 52000)
     )
       continue
-    add(n % 2 ? bush : stone, x, y)
+    add(districts[region(x, y)]?.node ?? (n % 2 ? bush : stone), x, y)
   }
   for (let i = 0; i < 10000; i++) {
     const x = rand() * 5700,
@@ -359,7 +369,7 @@ export function buildMap() {
     )
       continue
     const n = region(x, y)
-    if (n === 2 || n === 4) continue
+    if (districts[n] || n === 2 || n === 4) continue
     if (routes.some((p) => Math.abs(p.x - x) < 62 && Math.abs(p.y - y) < 70)) continue
     const asset = [
       pick(trees),
@@ -374,6 +384,7 @@ export function buildMap() {
     add(asset, x, y)
   }
   for (const [i, stride] of [
+    [1, 104],
     [2, 96],
     [4, 80],
   ]) {
@@ -387,7 +398,8 @@ export function buildMap() {
         )
           continue
         if (routes.some((p) => Math.abs(p.x - x) < 74 && Math.abs(p.y - y) < 74)) continue
-        if (i === 2) {
+        if (districts[i]) add(pick(districts[i].skyline), x, y)
+        else if (i === 2) {
           if (x % 384 && y % 384) add(pick(blocks), x, y)
         } else if (x % 400 && y % 400) {
           for (let dy = 0; dy < 60; dy += 22) add(wheat, x, y + dy)
@@ -396,7 +408,7 @@ export function buildMap() {
   }
   const landmarks = [
     gate(false),
-    gate(true),
+    null,
     tower(0x4bfefe, 104),
     shrine(0x15f6ff),
     mill(),
@@ -410,6 +422,24 @@ export function buildMap() {
     for (let n = 0; n < 240; n++) {
       ctx.fillStyle = pick(['#fff4', '#35183422'])
       ctx.fillRect(x - 130 + Math.floor(rand() * 130) * 2, y - 80 + Math.floor(rand() * 80) * 2, 6, 4)
+    }
+    const theme = districts[i]
+    if (theme) {
+      theme.plaza(ctx, x, y)
+      add(theme.gate, x, y - 66)
+      const stall = stallAt({ x, y })
+      add(creatures.stall, stall.x, stall.y)
+      for (const s of [-1, 1]) {
+        theme.skyline.forEach((building, n) => add(building, x + s * (137 + n * 81), y - 85 - (n % 2) * 28))
+        for (const [dx, dy] of [
+          [110, 78],
+          [52, 74],
+          [118, -52],
+          [182, 114],
+        ])
+          add(theme.node, x + s * dx, y + dy)
+      }
+      return
     }
     if (i === 2) {
       // Glass equation walls frame the plaza while blocks keep the tower skyline.
@@ -500,7 +530,7 @@ export function buildMap() {
     ctx.restore()
   }
   ctx.restore()
-  return { ground, pad, lamp, homes, ...creatures, objects: objects.sort((a, b) => a.y - b.y) }
+  return { districts, ground, pad, lamp, homes, ...creatures, objects: objects.sort((a, b) => a.y - b.y) }
 }
 
 function horse(step) {
