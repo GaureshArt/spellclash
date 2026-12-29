@@ -117,26 +117,6 @@ function gate(fort) {
   )
 }
 
-function tower(color, h) {
-  return sprite(118, 177, (b) => {
-    b(0, 0, 0, 65, 14, 58, 0x151736)
-    b(0, 12, 0, 65, 3, 58, color)
-    b(0, 15, 0, 49, h, 42, 0x302760)
-    for (let i = 0; i < h - 6; i += 9) {
-      b(0, i + 19, 22, 41, 4, 2, i % 3 === 0 && i % 2 === 0 ? color : 0x7c79eb)
-      b(25, i + 19, 0, 2, 4, 35, 0x1e96bc)
-    }
-    b(0, h + 14, 0, 53, 6, 46, 0x5a65b4)
-    b(0, h + 20, 0, 53, 2, 46, color)
-    b(-4, h + 22, 0, 32, 7, 27, 0x272553)
-    b(-8, h + 29, 0, 2, 15, 2, 0x8377df)
-    b(-8, h + 44, 0, 4, 3, 4, 0xff4975)
-    b(-17, 12, 23, 3, h, 2, 0x1a2862)
-    b(17, 12, 23, 3, h, 2, 0x1a2862)
-    b(0, 1, 30, 18, 10, 3, 0x484aba)
-  })
-}
-
 function shrine(gem) {
   return sprite(172, 155, (b) => {
     for (let i = 0; i < 4; i++) b(0, i * 4, 0, 114 - 8 * i, 4, 49 - i * 6, i % 2 ? 0x4c467b : 0x8278ad)
@@ -197,12 +177,10 @@ export function buildMap() {
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const pick = (list) => list[Math.floor(rand() * list.length)]
   const objects = []
-  let district = null
   const add = (sprite, x, y) => objects.push({ sprite, x, y })
-  const districts = { 1: cipherhold(sprite) }
+  const districts = { 1: cipherhold(sprite), 2: axiomoria(sprite) }
   const trees = [tree(0), tree(1), tree(2)]
   const homes = [cottage(0xe14c33), cottage(0x3072b6), cottage(0x844499)]
-  const blocks = [tower(0x52fff9, 84), tower(0xf658d8, 110), tower(0x8f74ff, 58)]
   const ridge = [0x82b644, 0xe5feff, 0xf4832e].map((color, n) =>
     sprite(128, 120, (b) => {
       for (let i = 0; i < 7; i++) {
@@ -369,7 +347,7 @@ export function buildMap() {
     )
       continue
     const n = region(x, y)
-    if (districts[n] || n === 2 || n === 4) continue
+    if (districts[n] || n === 4) continue
     if (routes.some((p) => Math.abs(p.x - x) < 62 && Math.abs(p.y - y) < 70)) continue
     const asset = [
       pick(trees),
@@ -399,9 +377,7 @@ export function buildMap() {
           continue
         if (routes.some((p) => Math.abs(p.x - x) < 74 && Math.abs(p.y - y) < 74)) continue
         if (districts[i]) add(pick(districts[i].skyline), x, y)
-        else if (i === 2) {
-          if (x % 384 && y % 384) add(pick(blocks), x, y)
-        } else if (x % 400 && y % 400) {
+        else if (x % 400 && y % 400) {
           for (let dy = 0; dy < 60; dy += 22) add(wheat, x, y + dy)
         } else if (rand() < 0.5) add(pick(homes), x, y)
       }
@@ -409,7 +385,7 @@ export function buildMap() {
   const landmarks = [
     gate(false),
     null,
-    tower(0x4bfefe, 104),
+    null,
     shrine(0x15f6ff),
     mill(),
     tree(0),
@@ -429,8 +405,10 @@ export function buildMap() {
       add(theme.gate, x, y - 66)
       const stall = stallAt({ x, y })
       add(creatures.stall, stall.x, stall.y)
+      if (theme.parts) for (const part of theme.parts) add(part.canvas, x + part.x, y + part.y)
       for (const s of [-1, 1]) {
-        theme.skyline.forEach((building, n) => add(building, x + s * (137 + n * 81), y - 85 - (n % 2) * 28))
+        if (!theme.parts)
+          theme.skyline.forEach((building, n) => add(building, x + s * (137 + n * 81), y - 85 - (n % 2) * 28))
         for (const [dx, dy] of [
           [110, 78],
           [52, 74],
@@ -440,17 +418,6 @@ export function buildMap() {
           add(theme.node, x + s * dx, y + dy)
       }
       return
-    }
-    if (i === 2) {
-      // Glass equation walls frame the plaza while blocks keep the tower skyline.
-      for (const s of [-1, 1]) {
-        ctx.fillStyle = '#6ffffb'
-        ctx.fillRect(x + s * 118, y - 80, 4, 160)
-        ctx.fillStyle = '#ffe066'
-        ctx.fillRect(x + s * 118, y - 80, 4, 4)
-        ctx.fillRect(x + s * 118, y + 76, 4, 4)
-        for (let j = 0; j < 4; j++) add(blocks[j % 3], x + s * (80 + j * 69), y - 85)
-      }
     }
     // Staggered flagstones, warm edge light, and a rune mosaic in the square.
     for (let row = -6; row < 6; row++)
@@ -480,25 +447,11 @@ export function buildMap() {
     add(bush, x - 90, y + 84)
     add(stone, x + 98, y + 102)
     add(bush, x + 110, y + 110)
-    // Axiomoria's equations and operators are real WebGL geometry, so they
-    // arrive as their own render set instead of painted sprites. Rendering is
-    // cached: the pixels land in flat int arrays, so they survive the atlas'
-    // half-resolution downscale.
-    district ||= i === 2 ? axiomoria() : null
-    const here = i === 2 ? district : null
-    if (here) for (const part of here) add(part.canvas, x + part.x, y + part.y)
-    else add(landmarks[i], x, y - 66)
+    add(landmarks[i], x, y - 66)
     for (const s of [-1, 1]) {
       const edge = [trees[0], trees[1], crystal[0], crystal[0], wheat, trees[0], crystal[1], crystal[2]][i]
-      if (here) {
-        // The 3D district keeps the plaza clear and frames it with lamps only.
-        add(lamp, x + s * 55, y - 55)
-        add(lamp, x + s * 55, y + 73)
-        add(lamp, x + s * 128, y - 13)
-        continue
-      }
-      if (i !== 2) add(i === 1 || i === 0 ? homes[i] : edge, x + s * 169, y - 86)
-      add(i === 2 ? blocks[1] : i >= 5 ? edge : homes[i % 3], x + s * 177, y + 156)
+      add(i === 0 ? homes[i] : edge, x + s * 169, y - 86)
+      add(i >= 5 ? edge : homes[i % 3], x + s * 177, y + 156)
       for (let n = -1; n <= 1; n++) add(edge, x + s * (128 + n * 30), y + 132 + rand() * 22)
       add(edge, x + s * 119, y - 61)
       add(lamp, x + s * 55, y - 55)

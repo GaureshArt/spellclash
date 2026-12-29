@@ -125,9 +125,9 @@ function equationTower(text, { body, trim, roof, accent, w = 96, h = 132, d = 54
       block(group, 0, 34, d / 2 + 1.6, 74, 26, 2, 0x10112b)
       block(group, 0, 34, d / 2 + 2.8, 78, 2, 2, accent)
       block(group, 0, 58, d / 2 + 2.8, 78, 2, 2, accent)
-      lettering(group, text, 0, 39, d / 2 + 3.4, 3.1, 2, accent)
-      block(group, 0, 70, d / 2 + 1.6, 66, 18, 2, 0x10112b)
-      lettering(group, text, 0, 74, d / 2 + 3, 1.9, 2, 0x9ff7ff)
+      lettering(group, text, 0, 40, d / 2 + 3.4, 2, 2, accent)
+      for (const s of [-1, 1])
+        for (let j = 0; j < 3; j++) block(group, s * (12 + j * 9), 65, d / 2 + 2, 4, 10 + j * 6, 3, accent)
     },
   })
 }
@@ -294,23 +294,9 @@ function renderAll(parts) {
 // The Axiomoria set: equations and operators standing in the plaza as solid
 // geometry. Offsets are relative to the town centre, matching the layout slots
 // used for every other city in src/landscape.js.
-export function axiomoria() {
+function sculptures() {
   if (!supported()) return null
   const parts = [
-    {
-      x: 0,
-      y: -66,
-      size: [126, 214],
-      build: () =>
-        equationTower('2+3=5', {
-          body: 0x33356c,
-          trim: 0x7773c0,
-          roof: 0xffe066,
-          accent: 0xffe066,
-          w: 96,
-          h: 132,
-        }),
-    },
     {
       x: -169,
       y: -86,
@@ -322,7 +308,7 @@ export function axiomoria() {
           roof: 0x7ff6ff,
           accent: 0x7ff6ff,
           w: 88,
-          h: 118,
+          h: 86,
           d: 50,
         }),
     },
@@ -337,7 +323,7 @@ export function axiomoria() {
           roof: 0xff9ce0,
           accent: 0xff9ce0,
           w: 88,
-          h: 118,
+          h: 86,
           d: 50,
         }),
     },
@@ -354,20 +340,20 @@ export function axiomoria() {
       build: fractionArch,
     },
     {
-      x: -196,
+      x: -280,
       y: -116,
       size: [88, 118],
       build: cubeStack,
     },
     {
-      x: 198,
+      x: 280,
       y: -118,
       size: [88, 118],
       build: cubeStack,
     },
     {
       x: 0,
-      y: 128,
+      y: 196,
       size: [100, 132],
       build: percentGate,
     },
@@ -403,4 +389,84 @@ export function axiomoria() {
     },
   ]
   return renderAll(parts)
+}
+
+// The colonnades and animated solid also work without WebGL.
+export function axiomoria(sprite) {
+  const ivory = 0xffefc0,
+    gold = 0xf3ac49,
+    ink = 0x272454
+  function academy(width, height) {
+    return sprite(
+      width + 24,
+      height + 64,
+      (b) => {
+        for (let n = 0; n < 4; n++)
+          b(0, n * 3, 0, width + 10 - n * 4, 3, 44 - n * 3, n % 2 ? ivory : 0x9979a6)
+        b(0, 12, -6, width - 12, height, 20, ink)
+        for (const s of [-1, 1]) {
+          for (const dx of [width / 2 - 9, width / 2 - 21]) {
+            b(s * dx, 12, 13, 8, height, 10, 0xc19ca7)
+            b(s * dx - 2, 12, 18, 4, height, 2, ivory)
+            for (const y of [12, height + 6]) b(s * dx, y, 13, 11, 6, 13, gold)
+          }
+        }
+        // Pi formed by the lintel and its two central supports.
+        for (const s of [-1, 1]) b(s * 7, 19, 12, 5, height - 17, 5, ivory)
+        b(0, height + 1, 12, 28, 5, 6, ivory)
+        b(0, height + 12, 0, width, 5, 37, gold)
+        for (let i = 0; i < 7; i++) {
+          const w = width * (1 - i / 8)
+          b(0, height + 17 + i * 3, 0, w, 3, 35, 0x6756aa)
+          for (const s of [-1, 1]) b(s * (w / 2 - 3), height + 17 + i * 3, 18, 7, 3, 3, ivory)
+        }
+      },
+      0
+    )
+  }
+  const node = sprite(40, 52, (b) => {
+    b(0, 0, 0, 20, 5, 20, ink)
+    b(0, 5, 0, 11, 15, 11, ivory)
+    b(0, 20, 0, 16, 4, 16, gold)
+    b(0, 27, 0, 9, 9, 9, 0x64fff9)
+  })
+  function plaza(c, x, y) {
+    for (let n = -6; n <= 6; n++) {
+      c.fillStyle = n ? '#aea0ed66' : '#ffe49a'
+      c.fillRect(x - 130, y + n * 12, 260, 2)
+      c.fillRect(x + n * 20, y - 76, 2, 152)
+    }
+    for (let n = -128; n <= 128; n += 2) {
+      c.fillStyle = '#8dfff3'
+      c.fillRect(x + n, y + Math.round(38 * Math.sin(n / 24)), 3, 4)
+    }
+  }
+  function animate({ box, glow }, x, y, t) {
+    const cy = y - 155 + Math.sin(t * 2) * 3
+    glow(x, cy, 32, '#7069ff')
+    // Project a spinning octahedron onto the pixel grid.
+    const vertex = (a) => [22 * Math.cos(a), 7 * Math.sin(a)]
+    function edge([u, v], [r, s], color) {
+      const length = Math.ceil(Math.hypot(r - u, s - v))
+      for (let i = 0; i <= length; i++)
+        box(x + u + ((r - u) * i) / length, cy + v + ((s - v) * i) / length, 2, 2, color)
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = t * 0.8 + (i * Math.PI) / 2,
+        p = vertex(a)
+      const color = p[1] < 0 ? '#76cadf' : '#fff7b0'
+      for (const h of [-22, 22]) edge(p, [0, h], color)
+      edge(p, vertex(a + Math.PI / 2), '#86fff8')
+    }
+    const u = 120 * Math.sin(t * 0.7)
+    box(x + u - 2, y + 38 * Math.sin(u / 24) - 2, 6, 6, '#fff4a2')
+  }
+  return {
+    gate: academy(110, 40),
+    skyline: [academy(68, 32), academy(78, 55), academy(64, 25)],
+    node,
+    parts: sculptures(),
+    plaza,
+    animate,
+  }
 }
