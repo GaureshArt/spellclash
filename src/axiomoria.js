@@ -430,6 +430,13 @@ export function axiomoria(sprite) {
     b(0, 20, 0, 16, 4, 16, gold)
     b(0, 27, 0, 9, 9, 9, 0x64fff9)
   })
+  const stall = sprite(78, 74, (b) => {
+    b(0, 0, 0, 50, 15, 24, ink)
+    b(0, 12, 0, 54, 3, 26, gold)
+    for (const s of [-1, 1]) b(21 * s, 15, 0, 6, 20, 10, ivory)
+    for (let i = 0; i < 5; i++) b(0, 33 + i * 3, 0, 58 - 10 * i, 3, 28, i % 2 ? gold : ivory)
+    for (let i = -2; i <= 2; i++) b(i * 7, 15, 4, 6, 6, 6, i % 2 ? 0xae52ff : 0x52eee8)
+  })
   function plaza(c, x, y) {
     for (let n = -6; n <= 6; n++) {
       c.fillStyle = n ? '#aea0ed66' : '#ffe49a'
@@ -462,6 +469,7 @@ export function axiomoria(sprite) {
     box(x + u - 2, y + 38 * Math.sin(u / 24) - 2, 6, 6, '#fff4a2')
   }
   return {
+    stall,
     gate: academy(110, 40),
     skyline: [academy(68, 32), academy(78, 55), academy(64, 25)],
     node,

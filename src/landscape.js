@@ -397,7 +397,7 @@ export function buildMap() {
       theme.plaza(ctx, x, y)
       add(theme.gate, x, y - 66)
       const stall = stallAt({ x, y })
-      add(creatures.stall, stall.x, stall.y)
+      add(theme.stall, stall.x, stall.y)
       if (theme.parts) for (const part of theme.parts) add(part.canvas, x + part.x, y + part.y)
       for (const s of [-1, 1]) {
         if (!theme.parts)

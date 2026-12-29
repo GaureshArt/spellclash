@@ -80,6 +80,15 @@ export function enigmara(sprite) {
       b(s * 6, 17, 0, 4, 5 - s * 2, 4, mint)
     }
   })
+  const stall = sprite(78, 74, (b) => {
+    b(0, 0, 0, 50, 15, 24, slate)
+    b(0, 12, 0, 54, 3, 26, stone)
+    for (const s of [-1, 1]) b(s * 21, 15, 0, 6, 20, 10, gold)
+    b(0, 33, 0, 56, 7, 26, stone)
+    b(0, 40, 0, 54, 3, 24, moss)
+    for (let i = -4; i <= 4; i++) b(i * 6, 29 + (i % 2) * 2, 14, 3, 11, 3, i % 2 ? moss : mint)
+    for (let i = -2; i <= 2; i++) b(i * 7, 15, 4, 6, 6, 6, i % 2 ? 0xae52ff : 0x52eee8)
+  })
   function plaza(c, x, y) {
     // Four mirrored sections of a labyrinth with gaps along the paths.
     for (const sx of [-1, 1])
@@ -123,5 +132,5 @@ export function enigmara(sprite) {
       if (p > 0.1 && p < 0.9) box(u, v, 2, 2, '#a5ffdb')
     }
   }
-  return { gate, node, skyline, plaza, animate }
+  return { stall, gate, node, skyline, plaza, animate }
 }

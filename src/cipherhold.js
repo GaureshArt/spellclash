@@ -54,6 +54,15 @@ export function cipherhold(sprite) {
     b(0, 20, 0, 11, 6, 11, cyan)
     b(0, 26, 0, 12, 3, 12, rim)
   })
+  const stall = sprite(78, 74, (b) => {
+    b(0, 0, 0, 50, 15, 24, steel)
+    b(0, 6, 13, 46, 2, 2, pink)
+    for (const s of [-1, 1]) b(22 * s, 14, 0, 3, 23, 4, cyan)
+    b(0, 32, 0, 58, 10, 30, navy)
+    b(0, 32, 16, 58, 2, 2, cyan)
+    for (let i = -3; i <= 3; i++) b(i * 7, 36, 16, 4, 4, 2, i % 2 ? pink : rim)
+    for (let i = -2; i <= 2; i++) b(i * 7, 15, 4, 6, 6, 6, i % 2 ? 0xae52ff : 0x52eee8)
+  })
   function plaza(c, x, y) {
     for (const s of [-1, 1])
       for (let i = 0; i < 5; i++) {
@@ -74,5 +83,5 @@ export function cipherhold(sprite) {
       glow(x + s * 63, y - 145, 25 + 4 * Math.sin(t * 3), '#4931bd')
     }
   }
-  return { skyline, gate, node, plaza, animate }
+  return { stall, skyline, gate, node, plaza, animate }
 }
