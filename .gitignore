@@ -3,3 +3,6 @@ dist
 .DS_Store
 *.log
 .env*
+
+# Installed locally via skills-lock.json
+.agents/skills/design-taste-frontend/
