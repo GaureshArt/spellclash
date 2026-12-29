@@ -363,16 +363,29 @@ export function portrait(name) {
     rect(x, 105, 2, 2, brass)
     rect(x, 105, 1, 1, shine)
   }
-  pixels.font = '14px "Jersey 10"'
-  pixels.textAlign = 'center'
-  pixels.fillStyle = shine
-  pixels.fillText(name.toUpperCase(), 48, 110)
-  // Keep the inscription on the same hard-edged palette as the sculpture.
-  const plaque = pixels.getImageData(14, 99, 68, 13)
-  for (let i = 0; i < plaque.data.length; i += 4) {
-    const rgb = plaque.data[i] > 105 ? [255, 240, 173] : [18, 32, 54]
-    plaque.data.set(rgb, i)
+  // Five bits per row, with two blank columns between engraved capitals.
+  const glyphs = {
+    A: [14, 17, 17, 31, 17, 17, 17],
+    D: [30, 17, 17, 17, 17, 17, 30],
+    E: [31, 16, 16, 30, 16, 16, 31],
+    I: [31, 4, 4, 4, 4, 4, 31],
+    J: [7, 2, 2, 2, 2, 18, 12],
+    K: [17, 18, 20, 24, 20, 18, 17],
+    L: [16, 16, 16, 16, 16, 16, 31],
+    M: [17, 27, 21, 21, 17, 17, 17],
+    N: [17, 25, 25, 21, 19, 19, 17],
+    O: [14, 17, 17, 17, 17, 17, 14],
+    R: [30, 17, 17, 30, 20, 18, 17],
+    S: [15, 16, 16, 14, 1, 1, 30],
+    T: [31, 4, 4, 4, 4, 4, 4],
+    U: [17, 17, 17, 17, 17, 17, 14],
+    W: [17, 17, 17, 21, 21, 21, 10],
   }
-  pixels.putImageData(plaque, 14, 99)
+  const start = 49 - Math.floor((name.length * 7) / 2)
+  for (const [i, letter] of [...name.toUpperCase()].entries()) {
+    glyphs[letter].forEach((row, y) => {
+      for (let x = 0; x < 5; x++) if (row & (16 >> x)) rect(start + i * 7 + x, 102 + y, 1, 1, shine)
+    })
+  }
   return sprite
 }
